@@ -167,7 +167,7 @@
   .wp-game .ic { font-size: 40px; display: block; } .wp-game b { display: block; font-size: 17px; margin: 4px 0; } .wp-game small { display: block; opacity: .85; }
   .wp-game .rw { display: inline-block; margin-top: 6px; font-weight: 900; color: #0b1e44; background: #d8f3ff; border-radius: 10px; padding: 3px 10px; }
   .wp-game.done { border-color: #7ed321; }
-  .wp-track { display: flex; gap: 12px; align-items: stretch; }
+  .wp-track { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; } .wp-track .wp-ms { min-width: 140px; }
   .wp-ms { flex: 1; text-align: center; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.2); }
   .wp-ms b { display: block; font-size: 15px; } .wp-ms .bar { height: 8px; margin: 6px 0; } .wp-ms .bar i { background: #9be3ff; }
   .wp-ms .claim { display: inline-block; cursor: pointer; margin-top: 4px; padding: 5px 12px; border-radius: 10px; font-weight: 900; background: #7ed321; color: #102000; }
@@ -331,7 +331,17 @@
   .pl-btns { display: flex; gap: 8px; justify-content: center; } .pl-btns > div { flex: 1; margin: 0; padding: 10px 6px; font-size: 15px; }
   .pl-ladder { margin: 12px auto 0; font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; align-items: center; } .pl-ladder span { color: var(--dc); font-weight: 800; padding: 2px 7px; border: 1px solid var(--dc); border-radius: 10px; } .pl-ladder b { opacity: .5; }
   .pl-rules { font-size: 12px; opacity: .75; max-width: 640px; margin: 8px auto 0; }
-  body.touch .pl-div { font-size: 20px; } body.touch .pl-mode { padding: 8px 10px; } body.touch .pl-head { font-size: 16px; }  #trainPanel { position: fixed; inset: 0; background: rgba(6,12,20,.9); z-index: 47; display: flex; align-items: center; justify-content: center; text-align: center; overflow-y: auto; touch-action: pan-y; }
+  body.touch .pl-div { font-size: 20px; } body.touch .pl-mode { padding: 8px 10px; } body.touch .pl-head { font-size: 16px; }  #dailyPanel { position: fixed; inset: 0; z-index: 48; display: flex; flex-direction: column; gap: 10px; padding: 10px calc(14px + env(safe-area-inset-right)) 10px calc(14px + env(safe-area-inset-left)); box-sizing: border-box; background: radial-gradient(ellipse at top, #3a2f0b, #0b0a05 70%); overflow-y: auto; touch-action: pan-y; }
+  .dy-list { display: flex; flex-direction: column; gap: 8px; max-width: 640px; width: 100%; margin: 0 auto; }
+  .dy-item { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-radius: 14px; background: rgba(255,255,255,.07); border: 2px solid rgba(255,215,80,.3); }
+  .dy-item .ic { font-size: 28px; } .dy-t { flex: 1; text-align: left; } .dy-t b { font-size: 15px; } .dy-t small { opacity: .75; font-size: 11px; }
+  .dy-t .bar { height: 7px; margin: 4px 0 2px; } .dy-t .bar i { background: #ffd34d; }
+  .dy-rw { font-weight: 900; color: #ffd34d; white-space: nowrap; } .dy-rw.claim { cursor: pointer; background: #7ed321; color: #102000; padding: 6px 12px; border-radius: 10px; }
+  .dy-item.ready { border-color: #7ed321; box-shadow: 0 0 14px rgba(126,211,33,.5); } .dy-item.got { opacity: .55; }
+  .coins { font-weight: 900; color: #ffd34d; } .hm-coins { color: #ffd34d !important; border-color: rgba(255,211,77,.5) !important; background: rgba(255,211,77,.12) !important; }
+  .sp-sec { margin: 4px 0 -4px; font-weight: 900; font-size: 15px; color: #ffd34d; text-align: left; }
+  .sp-coin { background: linear-gradient(160deg, #c99a1e, #5a3c00) !important; border-color: #ffd34d !important; }
+  #shopPanel { overflow-y: auto; touch-action: pan-y; }  #trainPanel { position: fixed; inset: 0; background: rgba(6,12,20,.9); z-index: 47; display: flex; align-items: center; justify-content: center; text-align: center; overflow-y: auto; touch-action: pan-y; }
   #trainPanel .box { padding: 14px 24px; max-width: 680px; } #trainPanel h1 { margin: 0 0 8px; font-size: 32px; }
   #trResult { font-size: 20px; font-weight: 700; color: #ffd84a; min-height: 24px; margin: 4px 0 14px; } #trBest { opacity: .8; margin: 0 0 16px; }
   .tr-opts { flex-wrap: wrap; } .tr-play { border-color: #4cd964 !important; background: rgba(76,217,100,.18); }
@@ -376,7 +386,7 @@
   <div class="box">
     <h1>⚙️ Setări</h1>
     <div class="opts"><div class="opt" id="setBack">◀ Înapoi la echipă</div></div>
-    <p class="sub">Albaștrii vs. Roșiii · 90 de minute · prelungiri · penalty-uri · <b style="color:#ffd84a">versiunea 53</b></p>
+    <p class="sub">Albaștrii vs. Roșiii · 90 de minute · prelungiri · penalty-uri · <b style="color:#ffd84a">versiunea 54</b></p>
     <div class="opts menu-opts">
       <div class="opt" data-mode="1"><kbd class="keysOnly">1</kbd> <span class="keysOnly">Un jucător (contra calculatorului)</span><span class="touchOnly">▶ Joacă</span></div>
       <div class="opt keysOnly" data-mode="2"><kbd>2</kbd> Doi jucători</div>
@@ -424,13 +434,14 @@
     <div class="hm-ovr" id="hmOvr"></div>
     <div class="hm-gems gems" id="hmGems"></div>
     <div class="hm-gems hm-orbs orbs" id="hmOrbs"></div>
+    <div class="hm-gems hm-coins coins" id="hmCoins"></div>
   </div>
   <div class="hm-body">
-    <div class="hm-season hidden" id="hmSeason">❄️ SEZONUL DE IARNĂ <small id="hmSeasonSub"></small></div>
+    <div class="hm-season hidden" id="hmSeason"><span id="hmSeasonT">❄️ SEZONUL DE IARNĂ</span> <small id="hmSeasonSub"></small></div>
     <div class="hm-pitch" id="hmPitch"></div>
     <div class="hm-side">
       <div class="hm-play" id="hmPlay">🏆 JOACĂ</div>
-      <div class="hm-btn" id="hmTrain">🏋 Antrenament</div>
+      <div class="hm-row"><div class="hm-btn hm-small" id="hmTrain">🏋 Antrenament</div><div class="hm-btn hm-small" id="hmDaily">🎯 Obiective</div></div>
       <div class="hm-btn hm-pick" id="hmPick">🔄 Alege echipele</div>
       <div class="hm-btn hm-packs" id="hmPacks">🛒 Shop</div>
       <div class="hm-btn" id="hmOnline">🌐 Online</div>
@@ -446,18 +457,28 @@
   <div class="pl-modes" id="plModes"></div>
   <div class="pl-ladder" id="plLadder"></div>
   <p class="pl-rules">Câștigi = ⭐ +1 steluță · 3 steluțe = treci la etapa următoare · după Etapa 1 urci în liga următoare.<br>Pierzi = −1 steluță · până la World Class te apără întâi cele 5 🛡 steluțe protectoare. La egal: prelungiri și penalty-uri.<br>La FC Champion: la fiecare 10 victorii primești un jucător Campion.</p>
+</div><div id="dailyPanel" class="hidden">
+  <div class="pk-top"><b class="pk-title">🎯 Obiective de azi</b><span class="coins" id="dyCoins"></span><div class="hm-btn pk-done" id="dyBack">◀ Înapoi</div></div>
+  <p class="pk-prog">Obiectivele se schimbă în fiecare zi. Bani 🪙 mai primești și după fiecare meci (JOACĂ: 400 / 700 la victorie), din sezon și când vinzi jucători.</p>
+  <div class="dy-list" id="dyList"></div>
 </div><div id="goalCard" class="hidden"></div>
 <div id="nameModal" class="hidden"><div class="gm-box"><div class="gm-ic">👤</div><h2>Alege-ți o poreclă</h2><p class="nm-hint">Așa te găsesc prietenii la jocul online. Nu folosi numele tău adevărat complet.</p><input id="nameInput" maxlength="16" placeholder="ex: Leul10" autocomplete="off"><div class="up-btn" id="nameOk">✔ Gata</div></div></div>
 <div id="scanBox" class="hidden"><video id="scanVideo" playsinline muted></video><div class="sc-frame"></div><div class="hm-btn" id="scanClose">✖ Închide</div></div>
 <div id="shopPanel" class="hidden">
-  <div class="pk-top"><b class="pk-title">🛒 Shop</b><span class="gems pp-gems"></span><div class="hm-btn pk-done" id="spBack">◀ Înapoi</div></div>
+  <div class="pk-top"><b class="pk-title">🛒 Shop</b><span class="gems pp-gems"></span><span class="coins"></span><div class="hm-btn pk-done" id="spBack">◀ Înapoi</div></div>
   <div class="sp-grid">
     <div class="sp-item sp-gold" id="spPlayer"><span class="fl">🃏</span><b>Pachet de jucători</b><small id="spRange">un jucător adevărat, nota 80–95</small><span class="pr">5.000 💎</span></div>
     <div class="sp-item" id="spTeams"><span class="fl">🎁</span><b>Pachete de echipe</b><small>deblochează o echipă nouă</small><span class="pr">de la 4.000 💎</span></div>
     <div class="sp-item sp-sell" id="spSell"><span class="fl">💰</span><b>Vinde jucători</b><small>pe cei de care nu ai nevoie</small><span class="pr">vezi prețurile</span></div>
     <div class="sp-item sp-blue" id="spColl"><span class="fl">🗂</span><b>Colecția mea</b><small id="spCount"></small><span class="pr">vezi cardurile</span></div>
   </div>
-  <p class="pk-prog">🎁 În fiecare lună primești 10.000 💎 gratis · după fiecare meci câștigat primești un pachet de antrenament (tineri 50–70) pentru 🏋 Training.</p>
+  <div class="sp-sec">🪙 Magazin cu bani <span class="coins"></span></div>
+  <div class="sp-grid">
+    <div class="sp-item sp-coin" id="csPlayer"><span class="fl">🃏</span><b>Pachet de jucători</b><small>nota 80–95</small><span class="pr">15.000 🪙</span></div>
+    <div class="sp-item sp-coin" id="csChamp"><span class="fl">🏆</span><b>Pachet Campion</b><small>Mascherano, Puyol, Pirlo, Kaká...</small><span class="pr">60.000 🪙</span></div>
+    <div class="sp-item sp-coin" id="csGems"><span class="fl">💎</span><b>1.000 gemuri</b><small>schimbă banii pe gemuri</small><span class="pr">12.000 🪙</span></div>
+    <div class="sp-item sp-coin" id="csAcad"><span class="fl">🏋</span><b>3 tineri</b><small>pentru Training</small><span class="pr">2.500 🪙</span></div>
+  </div>  <p class="pk-prog">🎁 În fiecare lună primești 10.000 💎 gratis · după fiecare meci câștigat primești un pachet de antrenament (tineri 50–70) pentru 🏋 Training.</p>
 </div>
 <div id="collPanel" class="hidden">
   <div class="pk-top"><b class="pk-title" id="clTitle"></b><div class="hm-btn pk-done" id="clBack">◀ Înapoi</div></div>
@@ -466,7 +487,7 @@
 </div>
 <div id="giftModal" class="hidden"><div class="gm-box"><div class="gm-ic">🎁</div><h2>CADOU LUNAR</h2><div class="gm-amt">GRATIS · 10.000 💎</div><div class="up-btn" id="giftOk">Ia-le!</div></div></div>
 <div id="winterPanel" class="hidden">
-  <div class="pk-top"><b class="pk-title">❄️ Sezonul de iarnă</b><span class="snowc" id="wpSnow"></span><span class="wp-end" id="wpEnd"></span><div class="hm-btn pk-done" id="wpBack">◀ Înapoi</div></div>
+  <div class="pk-top"><b class="pk-title" id="wpTitle">❄️ Sezonul de iarnă</b><span class="snowc" id="wpSnow"></span><span class="wp-end" id="wpEnd"></span><div class="hm-btn pk-done" id="wpBack">◀ Înapoi</div></div>
   <div class="wp-games" id="wpGames"></div>
   <div class="wp-track" id="wpTrack"></div>
 </div>
