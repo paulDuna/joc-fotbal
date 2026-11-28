@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 46;
+const BUILD = 47;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -1243,6 +1243,7 @@ function endMatch() {
   let prize = '';
   if (game.mode === 1 && !net.role && humans.length && humans[0].team === 0) {   // victorie contra calculatorului: o numaram pentru deblocari
     const won = pens ? pens[0] > pens[1] : a > b;
+    if (won) { const ac = giveAcademyPack(); prize += '\n🎁 Pachet de antrenament: ' + ac.fod.name + ' (' + ac.ovr + ') · folosește-l la 🏋 Training'; }
     if (won && game.diff >= 1) { prize += addOrbs(ORB_WIN[game.diff], 'match', 'victorie vs AI') ? '\n🔵 +' + ORB_WIN[game.diff] + ' biluțe' : ''; prize += recordWin(); prog.session.win = true; prog.session.hard = prog.session.hard || game.diff === 2; checkSession(); }
     else if (won) prize += '\n(Pe Ușor victoriile nu se numără la deblocări — joacă pe Normal)';
   }
@@ -1924,7 +1925,7 @@ const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 function cardHTML(d, role, big) {
   const o = cardOvr(d, role), skin = hex(SKIN[d.t] ?? SKIN[0]), hair = d.s === 'bald' ? 'transparent' : hex(d.h ?? 0x18120e);
   const stats = big ? `<div class="c-stats"><span><b>${d.spd}</b>VIT</span><span><b>${d.dri}</b>DRI</span><span><b>${d.sho}</b>ȘUT</span><span><b>${d.def}</b>${role === 'G' ? 'REF' : 'DEF'}</span><span><b>${d.pas}</b>PAS</span><span><b>${Math.round((d.spd + d.def) / 2)}</b>FIZ</span></div>` : '';
-  return `<div class="card ${d.winter ? 'winter' : cardTier(o)}">${d.lvl ? `<span class="c-lvl">⬆${d.lvl}</span>` : ''}<span class="c-ovr">${o}</span><span class="c-pos">${POS_RO[role]}</span><span class="c-av" style="background:${skin}"><i style="background:${hair}"></i></span>${stats}<span class="c-name">${d.name}</span></div>`;
+  return `<div class="card ${d.winter ? 'winter' : cardTier(o)}">${d.lvl ? `<span class="c-lvl">⬆${d.lvl}</span>` : ''}${d.train ? `<span class="c-tr">🏋${d.train}</span>` : ''}<span class="c-ovr">${o}</span><span class="c-pos">${POS_RO[role]}</span><span class="c-av" style="background:${skin}"><i style="background:${hair}"></i></span>${stats}<span class="c-name">${d.name}</span></div>`;
 }
 function renderHome() {
   const team = squad[myTeam], pitch = $('hmPitch'); let sum = 0;
@@ -1937,7 +1938,7 @@ function renderHome() {
 }
 function showHome() {
   game.state = 'menu'; $('menu').classList.add('hidden'); $('hmCard').classList.add('hidden');
-  renderHome(); updateGems(); $('home').classList.remove('hidden');
+  renderHome(); updateGems(); $('home').classList.remove('hidden'); if (homeReady) setTimeout(checkMonthGift, 400);
   $('hmSeason').classList.toggle('hidden', SEASON !== 'winter'); $('hmSeasonSub').textContent = SEASON_END + ' · ❄️ ' + prog.snow + ' · ▶';
 }
 function showCardBig(i) {                                 // cardul mare, cu nivel si butonul de imbunatatire
@@ -1945,7 +1946,8 @@ function showCardBig(i) {                                 // cardul mare, cu niv
   const pips = UPG_COST.map((_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('');
   $('hmCard').innerHTML = `<div class="up-wrap">${cardHTML(d, p.role, true)}<div class="up-side"><b>${d.name}</b><div class="up-pips">${pips}</div><span>Nivel ${lv} / ${UPG_COST.length}</span>
     ${max ? '<div class="up-max">⭐ Nivel maxim</div>' : `<div class="up-btn" data-i="${i}">⬆ Îmbunătățește<br><small><i class="orb"></i> ${UPG_COST[lv]} · ai ${prog.orbs}</small></div>`}
-    <small class="up-hint">Fiecare nivel: +${UPG_STEP} la toate statisticile</small></div></div><p class="up-close">Atinge în afară ca să închizi</p>`;
+    <small class="up-hint">Fiecare nivel: +${UPG_STEP} la toate statisticile</small>
+    <div class="up-row"><div class="up-btn2 tr-btn" data-i="${i}">🏋 Training ${d.train || 0}/${TRAIN_MAX}<br><small>tineri: ${prog.coll.filter((c) => c.academy).length}</small></div><div class="up-btn2 rp-btn" data-i="${i}">🔄 Înlocuiește<br><small>din colecție</small></div></div></div></div><p class="up-close">Atinge în afară ca să închizi</p>`;
   $('hmCard').classList.remove('hidden');
 }
 $('hmPitch').addEventListener('click', (e) => {          // atingi un card: il vezi mare, cu toate statisticile
@@ -1954,12 +1956,14 @@ $('hmPitch').addEventListener('click', (e) => {          // atingi un card: il v
 });
 $('hmCard').addEventListener('click', (e) => {
   const b = e.target.closest('.up-btn'); if (b) { upgradePlayer(+b.dataset.i); return; }
+  const tb = e.target.closest('.tr-btn'); if (tb) { trainPlayer(+tb.dataset.i); return; }
+  const rb = e.target.closest('.rp-btn'); if (rb) { $('hmCard').classList.add('hidden'); openCollection(+rb.dataset.i); return; }
   if (e.target.closest('.up-side') || e.target.closest('.card')) return;
   $('hmCard').classList.add('hidden');
 });
 $('hmPlay').addEventListener('click', () => { initAudio(); goFullscreen(); openTrain(); });   // Versus AI: provocari + meci
-$('hmPacks').addEventListener('click', () => openPacks());
-$('hmGems').addEventListener('click', () => openPacks());
+$('hmPacks').addEventListener('click', () => openShop());
+$('hmGems').addEventListener('click', () => openShop());
 $('hmOnline').addEventListener('click', () => { initAudio(); showNetPanel(true); });
 $('hm2p').addEventListener('click', () => { initAudio(); startMatch(2); });
 $('hmSet').addEventListener('click', () => { $('home').classList.add('hidden'); $('menu').classList.remove('hidden'); });
@@ -2068,7 +2072,7 @@ function checkSession() {
 // ---------- biluțe albastre 🔵 si imbunatatirea jucatorilor (6 niveluri, +2 la toate statisticile pe nivel) ----------
 const UPG_COST = [100, 200, 300, 400, 500, 600], UPG_STEP = 2, ORB_REWARD = 25, ORB_WIN = [0, 50, 80], ORB_PER_DAY = 2;
 prog.orbs = prog.orbs || 0; prog.upg = prog.upg || {};
-const upgKey = (clubId, d) => clubId + ':' + d.name;
+const upgKey = (clubId, d) => (d.from || clubId) + ':' + d.name;   // nivelurile tin de jucator (clubul lui de origine)
 function orbDayLeft(kind) { if (!prog.orbDay || prog.orbDay.date !== today()) prog.orbDay = { date: today() }; return ORB_PER_DAY - (prog.orbDay[kind] || 0); }
 function addOrbs(n, kind, why) {                          // de maxim 2 ori pe zi pentru fiecare provocare / pentru meci
   if (orbDayLeft(kind) <= 0) return '';
@@ -2080,7 +2084,9 @@ function applyUpgrades(team) {                            // pune nivelurile sal
   for (const d of [...team.players, ...team.bench]) {
     const lv = prog.upg[upgKey(team.id, d)] || 0; d.lvl = lv;
     if (lv) for (const s of ['spd', 'sho', 'pas', 'dri', 'def']) d[s] = Math.min(99, d[s] + lv * UPG_STEP);
-    if (prog.winterCard && prog.winterCard.club === team.id && prog.winterCard.name === d.name) { d.winter = true; for (const s of ['spd', 'sho', 'pas', 'dri', 'def']) d[s] = Math.min(99, d[s] + 4); }
+    const tr = prog.train ? prog.train[upgKey(team.id, d)] || 0 : 0; d.train = tr;          // training: +1 la tot la fiecare 3 niveluri (max 30)
+    if (tr) for (const s of ['spd', 'sho', 'pas', 'dri', 'def']) d[s] = Math.min(99, d[s] + Math.floor(tr / 3));
+    if (prog.winterCard && prog.winterCard.club === (d.from || team.id) && prog.winterCard.name === d.name) { d.winter = true; for (const s of ['spd', 'sho', 'pas', 'dri', 'def']) d[s] = Math.min(99, d[s] + 4); }
   }
   return team;
 }
@@ -2093,6 +2099,111 @@ function upgradePlayer(i) {
   applyClubs(clubIds); sfx.goal();
   toast('⬆ ' + d.name + ' a ajuns la nivelul ' + (lv + 1) + '! +' + UPG_STEP + ' la toate', 3);
   showCardBig(i);
+}
+
+// ---------- colectia de carduri: pachete de jucatori (80-95), cadou lunar, pachete de antrenament (50-70) si training (max 30) ----------
+const PLAYER_PACK_PRICE = 5000, MONTH_GIFT = 10000, TRAIN_MAX = 30;
+prog.coll = prog.coll || []; prog.squad = prog.squad || {}; prog.train = prog.train || {}; prog.uid = prog.uid || 1;
+function roleOf(d) {                                      // postul unei rezerve, dupa statistici
+  if (d.gk) return 'G';
+  if (d.def >= 78 && d.sho < 72) return 'D';
+  if (d.sho >= 80 && d.def < 62) return 'A';
+  return 'M';
+}
+let POOL = null;
+function cardPool() {                                     // toti jucatorii adevarati din toate echipele, cu nota lor
+  if (POOL) return POOL; POOL = [];
+  for (const c of COUNTRIES) for (const k of c.clubs) {
+    const t = buildTeam(k);
+    t.players.forEach((d, i) => POOL.push({ club: k.id, slot: 'x' + i, role: FORMATION[i].role, ovr: cardOvr(d, FORMATION[i].role), country: c, d }));
+    t.bench.forEach((d, i) => { const r = roleOf(d); POOL.push({ club: k.id, slot: 'b' + i, role: r, ovr: cardOvr(d, r), country: c, d }); });
+  }
+  return POOL;
+}
+function cardD(c) {                                       // jucatorul (statisticile) dintr-un card din colectie
+  if (c.fod) return Object.assign({}, c.fod);
+  const k = findClub(c.club); if (!k) return null;
+  const t = buildTeam(k.club), i = +c.slot.slice(1);
+  return c.slot[0] === 'x' ? t.players[i] : t.bench[i];
+}
+function applySquad(team) {                               // pune in echipa cardurile alese din colectie
+  const sq = prog.squad[team.id]; if (!sq) return team;
+  sq.forEach((uid, i) => { const c = uid && prog.coll.find((x) => x.uid === uid); const d = c && cardD(c); if (d) team.players[i] = d; });
+  return team;
+}
+function pickWeighted(lo, hi) {                           // 80+ des, 90+ rar
+  const pool = cardPool().filter((p) => p.ovr >= lo && p.ovr <= hi);
+  const w = pool.map((p) => Math.exp(-(p.ovr - lo) / 3.5)), sum = w.reduce((a, b) => a + b, 0);
+  let r = Math.random() * sum; for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) return pool[i]; }
+  return pool[pool.length - 1];
+}
+const FIRST = ['Andrei', 'Mihai', 'Alex', 'Ionuț', 'Vlad', 'Darius', 'Robert', 'Rareș', 'Tudor', 'Matei', 'David', 'Luca', 'Sebi', 'Cristi'];
+const LAST = ['Popa', 'Ionescu', 'Stan', 'Dumitru', 'Marin', 'Toma', 'Neagu', 'Dinu', 'Lungu', 'Barbu', 'Moldovan', 'Rusu'];
+function academyCard() {                                  // tanar de la academie (nume inventat), nota 50-70: bun pentru training
+  const target = 50 + Math.floor(Math.random() * 21), role = ['D', 'M', 'A', 'M', 'D', 'A'][Math.floor(Math.random() * 6)];
+  const v = () => Math.max(35, Math.min(80, target + Math.round((Math.random() - 0.5) * 14)));
+  const d = { name: FIRST[Math.floor(Math.random() * FIRST.length)] + ' ' + LAST[Math.floor(Math.random() * LAST.length)], num: 30 + Math.floor(Math.random() * 60), spd: v(), sho: v(), pas: v(), dri: v(), def: v(), t: Math.floor(Math.random() * 3), from: 'acad' + prog.uid };
+  return { uid: prog.uid++, fod: d, role, ovr: cardOvr(d, role), academy: true };
+}
+function addToCollection(entry) { const c = entry.fod ? entry : { uid: prog.uid++, club: entry.club, slot: entry.slot, role: entry.role, ovr: entry.ovr }; prog.coll.push(c); saveProg(); return c; }
+function buyPlayerPack() {
+  if (prog.gems < PLAYER_PACK_PRICE) return toast('Îți mai trebuie ' + (PLAYER_PACK_PRICE - prog.gems).toLocaleString('ro-RO') + ' 💎', 3);
+  prog.gems -= PLAYER_PACK_PRICE; updateGems();
+  const p = pickWeighted(80, 95), c = addToCollection(p);
+  openPlayerReveal(p.country, p.club, cardD(c), p.role);
+}
+function giveAcademyPack() { const c = academyCard(); prog.coll.push(c); saveProg(); return c; }
+// training: folosesti un tanar de la academie (cel mai slab) ca sa cresti un jucator din echipa
+function trainPlayer(i) {
+  const d = TEAMS[0].players[i], key = upgKey(TEAMS[0].id, d), lv = prog.train[key] || 0;
+  if (lv >= TRAIN_MAX) return toast('Trainingul e deja la maxim (' + TRAIN_MAX + ') 💪', 2);
+  const inSquad = new Set(prog.squad[TEAMS[0].id] || []);
+  const fod = prog.coll.filter((c) => c.academy && !inSquad.has(c.uid)).sort((a, b) => a.ovr - b.ovr)[0];
+  if (!fod) return toast('Nu ai tineri de la academie. Câștigă meciuri ca să primești pachete de antrenament! 🎁', 3.5);
+  prog.coll = prog.coll.filter((c) => c !== fod);
+  const gain = fod.ovr >= 65 ? 2 : 1; prog.train[key] = Math.min(TRAIN_MAX, lv + gain); saveProg();
+  applyClubs(clubIds); sfx.kick(0.4);
+  toast('🏋 ' + d.name + ': training ' + prog.train[key] + '/' + TRAIN_MAX + ' (a folosit pe ' + fod.fod.name + ')', 3);
+  showCardBig(i);
+}
+// inlocuirea unui jucator din echipa cu un card din colectie
+let collSlot = null;
+function openCollection(slot) {
+  collSlot = slot; const sq = new Set(prog.squad[TEAMS[0].id] || []);
+  const role = slot == null ? null : FORMATION[slot].role;
+  let list = prog.coll.filter((c) => !sq.has(c.uid));
+  if (role === 'G') list = list.filter((c) => c.role === 'G'); else if (role) list = list.filter((c) => c.role !== 'G');
+  list.sort((a, b) => b.ovr - a.ovr);
+  const orig = slot != null ? `<div class="cl-item" data-u="orig"><b>↩ Jucătorul original</b><small>${findClub(TEAMS[0].id).club.xi[slot].split(',')[0]}</small></div>` : '';
+  $('clTitle').textContent = slot == null ? '🗂 Colecția mea (' + prog.coll.length + ' carduri)' : '🔄 Alege cine intră ca ' + POS_RO[role];
+  $('clGrid').innerHTML = orig + (list.length ? list.map((c) => { const d = cardD(c); return d ? `<div class="cl-item" data-u="${c.uid}">${cardHTML(d, c.role).replace('class="card ', 'class="card cl-card ')}${c.academy ? '<small>academie · bun pentru training</small>' : ''}</div>` : ''; }).join('') : '<p>Nu ai încă alte carduri. Cumpără pachete din 🛒 Shop sau câștigă meciuri!</p>');
+  $('collPanel').classList.remove('hidden');
+}
+$('collPanel').addEventListener('click', (e) => {
+  if (e.target.closest('#clBack')) { $('collPanel').classList.add('hidden'); return; }
+  const it = e.target.closest('.cl-item'); if (!it || collSlot == null) return;
+  const id = TEAMS[0].id, sq = prog.squad[id] || (prog.squad[id] = new Array(11).fill(0));
+  sq[collSlot] = it.dataset.u === 'orig' ? 0 : +it.dataset.u; saveProg();
+  $('collPanel').classList.add('hidden'); applyClubs(clubIds); showHome(); showCardBig(collSlot);
+  toast('🔄 ' + TEAMS[0].players[collSlot].name + ' intră în echipă!', 2.5);
+});
+// cadoul lunar: 10.000 💎 o data pe luna
+function checkMonthGift() {
+  if ([...new URLSearchParams(location.search).keys()].some((k) => !['touch', 'night', 'season', 'gift'].includes(k))) return;   // nu la teste
+  const m = new Date().toISOString().slice(0, 7);
+  if (prog.giftMonth === m) return;
+  $('giftModal').classList.remove('hidden');
+  $('giftOk').onclick = () => { prog.giftMonth = m; saveProg(); addGems(MONTH_GIFT, 'cadou lunar 🎁'); $('giftModal').classList.add('hidden'); sfx.goal(); };
+}
+function openShop() { $('shopPanel').classList.remove('hidden'); updateGems(); $('spCount').textContent = prog.coll.length + ' carduri'; }
+$('spPlayer').addEventListener('click', buyPlayerPack);
+$('spTeams').addEventListener('click', () => { $('shopPanel').classList.add('hidden'); openPacks(); });
+$('spColl').addEventListener('click', () => openCollection(null));
+$('spBack').addEventListener('click', () => { $('shopPanel').classList.add('hidden'); showHome(); });
+// deschiderea unui pachet de jucator: steagul tarii clubului -> cardul -> "adaugat in colectie"
+function openPlayerReveal(country, clubId, d, role) {
+  poData = { player: true, country, club: findClub(clubId).club, d, role }; poStep = 0;
+  $('packOpen').classList.remove('hidden'); initAudio(); sfx.whistle(); poNext();
 }
 
 // ecranul Versus AI: provocarile (cu tinta si gemuri) si meciul
@@ -2141,6 +2252,7 @@ function openPackAnim(country, club) {
 }
 function poNext() {                                       // 1) steagul tarii  2) cardul celui mai bun jucator  3) echipa deblocata
   clearTimeout(poTimer);
+  if (poData.player) return poNextPlayer();
   const { country, club, team } = poData, st = $('poStage');
   if (poStep === 0) st.innerHTML = `<div class="po-flag">${country.flag}</div><div class="po-name">${country.name.toUpperCase()}</div>`;
   else if (poStep === 1) {
@@ -2153,6 +2265,14 @@ function poNext() {                                       // 1) steagul tarii  2
   poStep++; if (poStep < 3) poTimer = setTimeout(poNext, 2300);
 }
 $('packOpen').addEventListener('click', () => poNext());
+function poNextPlayer() {                                 // pachet de jucator: steag + club -> cardul -> adaugat in colectie
+  const { country, club, d, role } = poData, st = $('poStage');
+  if (poStep === 0) st.innerHTML = `<div class="po-flag">${country.flag}</div><div class="po-name">${club.name.toUpperCase()}</div>`;
+  else if (poStep === 1) { st.innerHTML = '<div class="po-card">' + cardHTML(d, role, true) + '</div>'; sfx.goal(); if (cardOvr(d, role) >= 90) confetti(0, 0); }
+  else if (poStep === 2) st.innerHTML = `<div class="po-team"><h2>${d.name} · ${cardOvr(d, role)}</h2><p>✅ Adăugat în colecție! Ca să-l pui în echipă: atinge un card pe ecranul principal → 🔄 Înlocuiește</p></div>`;
+  else { $('packOpen').classList.add('hidden'); if (!$('shopPanel').classList.contains('hidden')) openShop(); return; }
+  poStep++; if (poStep < 3) poTimer = setTimeout(poNext, 2300);
+}
 
 // ---------- sezoane lunare: in decembrie "Sezonul de iarna" (ninge, minge portocalie, 3 jocuri, fulgi ❄️, premii) ----------
 const SEASON = (new Date().getMonth() === 11 || new URLSearchParams(location.search).get('season') === 'winter') ? 'winter' : null;
@@ -2179,7 +2299,7 @@ function completeWinter(key, ok) {
 }
 function giveWinterCard() {                               // cel mai bun jucator al echipei tale primeste cardul de iarna (+4 la tot, pentru totdeauna)
   let bi = 0, best = 0; TEAMS[0].players.forEach((d, i) => { const o = cardOvr(d, FORMATION[i].role); if (o > best) { best = o; bi = i; } });
-  const d = TEAMS[0].players[bi]; prog.winterCard = { club: TEAMS[0].id, name: d.name }; saveProg();
+  const d = TEAMS[0].players[bi]; prog.winterCard = { club: d.from || TEAMS[0].id, name: d.name }; saveProg();
   applyClubs(clubIds); toast('❄️ ' + d.name + ' a primit Cardul de iarnă! +4 la toate', 4); sfx.goal();
 }
 function giveWinterPack() {
@@ -2252,7 +2372,7 @@ try { const s = JSON.parse(localStorage.getItem('fotbal_clubs') || 'null'); if (
 const badgeCss = (t) => `background:linear-gradient(135deg, ${hex(t.color)} 0 55%, ${hex(t.shorts)} 55% 100%)`;
 function applyClubs(ids) {
   const a = findClub(ids[0]) || findClub('rma'), b = findClub(ids[1]) || findClub('fcb');
-  const t0 = applyUpgrades(buildTeam(a.club)), t1 = buildTeam(b.club, t0.color);   // jucatorii tai au nivelurile lor   // daca tricourile seamana, adversarul joaca in echipamentul de deplasare
+  const t0 = applyUpgrades(applySquad(buildTeam(a.club))), t1 = buildTeam(b.club, t0.color);   // jucatorii tai (din colectie) cu nivelurile lor   // daca tricourile seamana, adversarul joaca in echipamentul de deplasare
   TEAMS[0] = t0; TEAMS[1] = t1; clubIds = [a.club.id, b.club.id];
   world.setCrowdColors(t0.color, t1.color);               // suporterii poarta culorile echipelor
   myTeam = 0;                                             // tu esti mereu prima echipa aleasa
@@ -2404,7 +2524,28 @@ function frame(now) {
 requestAnimationFrame(frame);
 window.__game = { game, ball, players, tick, log, humans, stats, keys, pressed, released };
 if (new URLSearchParams(location.search).has('goalcard')) { showGoalCard(squad[0][8]); clearTimeout(goalCardT); }   // test: poza cu cardul de gol (ramane pe ecran)
-if (new URLSearchParams(location.search).has('wintershot')) { showHome(); openWinter(); }
+if (new URLSearchParams(location.search).has('shopshot')) { prog.gems = 12000; showHome(); openShop(); }
+if (new URLSearchParams(location.search).has('trshot')) { prog.coll.push(academyCard()); showHome(); showCardBig(9); }
+if (new URLSearchParams(location.search).has('utest')) {       // test: shop, colectie, academie, training, inlocuire
+  const res = [], dt = 1 / 60;
+  try {
+    const saved = JSON.stringify(prog); prog = Object.assign(JSON.parse(saved), { gems: 10000, coll: [], squad: {}, train: {} });
+    applyClubs(['rma', 'fcb']); showHome(); openShop();
+    $('spPlayer').click(); const c1 = prog.coll[0]; res.push('pachet: gemuri=' + prog.gems + ' card=' + cardD(c1).name + ' (' + c1.ovr + ', ' + c1.role + ') etapa=' + $('poStage').textContent.slice(0, 18));
+    for (let k = 0; k < 4; k++) $('packOpen').click();
+    for (let k = 0; k < 3; k++) { startMatch(1); game.diff = 1; game.score = [1, 0]; endMatch(); }
+    const acad = prog.coll.filter((x) => x.academy); res.push('academie dupa 3 victorii: ' + acad.length + ' tineri (' + acad.map((x) => x.ovr).join(',') + ')');
+    showHome(); showCardBig(9); const before = squad[0][9].d.spd; $('hmCard').querySelector('.tr-btn').click(); $('hmCard').querySelector('.tr-btn').click(); $('hmCard').querySelector('.tr-btn').click();
+    res.push('training ' + squad[0][9].d.name + ': ' + (prog.train['rma:' + squad[0][9].d.name] || 0) + '/30 viteza ' + before + '->' + squad[0][9].d.spd + ' tineri ramasi=' + prog.coll.filter((x) => x.academy).length);
+    const slot = c1.role === 'G' ? 0 : c1.role === 'D' ? 2 : c1.role === 'M' ? 6 : 8;
+    showCardBig(slot); $('hmCard').querySelector('.rp-btn').click();
+    res.push('colectie deschisa=' + !$('collPanel').classList.contains('hidden') + ' optiuni=' + $('clGrid').children.length);
+    const it = $('clGrid').querySelector('[data-u="' + c1.uid + '"]'); if (it) it.click();
+    res.push('dupa inlocuire: slot ' + slot + ' = ' + squad[0][slot].d.name + ' (in TEAMS: ' + TEAMS[0].players[slot].name + ')');
+    if (!new URLSearchParams(location.search).has('keep')) { prog = JSON.parse(saved); saveProg(); applyClubs(clubIds); }
+  } catch (e) { res.push('ERR ' + e.stack); }
+  const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = res.join(' | '); document.body.append(pre);
+}if (new URLSearchParams(location.search).has('wintershot')) { showHome(); openWinter(); }
 if (new URLSearchParams(location.search).has('wintertest')) {  // test: sezonul de iarna (slalom, penalty pe zapada, premii)
   const res = [], dt = 1 / 60, T = (n) => { for (let i = 0; i < n; i++) tick(dt, 0); }, vis = (id) => !$(id).classList.contains('hidden');
   try {
@@ -2503,7 +2644,7 @@ if (new URLSearchParams(location.search).has('hometest')) {    // test: ecranul 
     $('hmSet').click(); res.push('setari=' + vis('menu') + ' home=' + vis('home')); $('setBack').click();
     $('hmPlay').click(); res.push('VERSUS AI: hub=' + vis('trainPanel') + ' ' + $('trSession').textContent.slice(0, 30)); $('trPlay').click(); for (let i = 0; i < 60; i++) tick(1 / 60, 0); res.push('meci: state=' + game.state);
     toMenu(); res.push('inapoi: home=' + vis('home') + ' state=' + game.state);
-    $('hmPacks').click(); res.push('pachete=' + vis('packPanel') + ' ' + $('ppGrid').children.length + ' pachete');
+    $('hmPacks').click(); res.push('shop=' + vis('shopPanel'));
   } catch (e) { res.push('ERR ' + e.stack); }
   const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = res.join(' | '); document.body.append(pre);
 }

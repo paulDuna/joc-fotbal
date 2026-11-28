@@ -266,6 +266,7 @@ export function buildTeam(club, vsColor) {
   const kit = vsColor != null && dist(club.kit[0], vsColor) < 120 ? club.away : club.kit;
   const players = club.xi.map(P), bench = club.bench.map(P);
   bench[0].gk = 1;
+  for (const d of [...players, ...bench]) d.from = club.id;     // din ce club vine cardul (pentru niveluri si training)
   return { id: club.id, name: club.name.toUpperCase(), short: club.short, color: kit[0], shorts: kit[1], socks: kit[2], gk: kit[3], players, bench };
 }
 export function clubRating(club) {
