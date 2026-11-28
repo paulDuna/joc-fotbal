@@ -340,6 +340,8 @@
   .dy-item.ready { border-color: #7ed321; box-shadow: 0 0 14px rgba(126,211,33,.5); } .dy-item.got { opacity: .55; }
   .coins { font-weight: 900; color: #ffd34d; } .hm-coins { color: #ffd34d !important; border-color: rgba(255,211,77,.5) !important; background: rgba(255,211,77,.12) !important; }
   .sp-sec { margin: 4px 0 -4px; font-weight: 900; font-size: 15px; color: #ffd34d; text-align: left; }
+  .hm-myteam { font-size: 12px !important; border-color: #ffd34d !important; color: #ffd34d; }
+  .sp-rot { background: linear-gradient(160deg, #ff5a36, #7a0f3d) !important; border-color: #ffb199 !important; animation: hmPulse 2s ease-in-out infinite; } .sp-rot small { color: #ffe0d6; font-weight: 700; }
   .sp-coin { background: linear-gradient(160deg, #c99a1e, #5a3c00) !important; border-color: #ffd34d !important; }
   #shopPanel { overflow-y: auto; touch-action: pan-y; }  #trainPanel { position: fixed; inset: 0; background: rgba(6,12,20,.9); z-index: 47; display: flex; align-items: center; justify-content: center; text-align: center; overflow-y: auto; touch-action: pan-y; }
   #trainPanel .box { padding: 14px 24px; max-width: 680px; } #trainPanel h1 { margin: 0 0 8px; font-size: 32px; }
@@ -386,7 +388,7 @@
   <div class="box">
     <h1>⚙️ Setări</h1>
     <div class="opts"><div class="opt" id="setBack">◀ Înapoi la echipă</div></div>
-    <p class="sub">Albaștrii vs. Roșiii · 90 de minute · prelungiri · penalty-uri · <b style="color:#ffd84a">versiunea 56</b></p>
+    <p class="sub">Albaștrii vs. Roșiii · 90 de minute · prelungiri · penalty-uri · <b style="color:#ffd84a">versiunea 57</b></p>
     <div class="opts menu-opts">
       <div class="opt" data-mode="1"><kbd class="keysOnly">1</kbd> <span class="keysOnly">Un jucător (contra calculatorului)</span><span class="touchOnly">▶ Joacă</span></div>
       <div class="opt keysOnly" data-mode="2"><kbd>2</kbd> Doi jucători</div>
@@ -440,6 +442,7 @@
     <div class="hm-season hidden" id="hmSeason"><span id="hmSeasonT">❄️ SEZONUL DE IARNĂ</span> <small id="hmSeasonSub"></small></div>
     <div class="hm-pitch" id="hmPitch"></div>
     <div class="hm-side">
+      <div class="hm-btn hm-myteam hidden" id="hmMyTeam"></div>
       <div class="hm-play" id="hmPlay">🏆 JOACĂ</div>
       <div class="hm-row"><div class="hm-btn hm-small" id="hmTrain">🏋 Antrenament</div><div class="hm-btn hm-small" id="hmDaily">🎯 Obiective</div></div>
       <div class="hm-btn hm-pick" id="hmPick">🔄 Alege echipele</div>
@@ -467,6 +470,7 @@
 <div id="shopPanel" class="hidden">
   <div class="pk-top"><b class="pk-title">🛒 Shop</b><span class="gems pp-gems"></span><span class="coins"></span><div class="hm-btn pk-done" id="spBack">◀ Înapoi</div></div>
   <div class="sp-grid">
+    <div class="sp-item sp-rot" id="spRot"><span class="fl">🔥</span><b id="spRotT"></b><small class="rot-left"></small><span class="pr">6.000 💎</span></div>
     <div class="sp-item sp-gold" id="spPlayer"><span class="fl">🃏</span><b>Pachet de jucători</b><small id="spRange">un jucător adevărat, nota 80–95</small><span class="pr">5.000 💎</span></div>
     <div class="sp-item" id="spTeams"><span class="fl">🎁</span><b>Pachete de echipe</b><small>deblochează o echipă nouă</small><span class="pr">de la 4.000 💎</span></div>
     <div class="sp-item sp-sell" id="spSell"><span class="fl">💰</span><b>Vinde jucători</b><small>pe cei de care nu ai nevoie</small><span class="pr">vezi prețurile</span></div>
@@ -474,6 +478,7 @@
   </div>
   <div class="sp-sec">🪙 Magazin cu bani <span class="coins"></span></div>
   <div class="sp-grid">
+    <div class="sp-item sp-coin sp-rot" id="csRot"><span class="fl">🔥</span><b id="csRotT"></b><small class="rot-left"></small><span class="pr">18.000 🪙</span></div>
     <div class="sp-item sp-coin" id="csPlayer"><span class="fl">🃏</span><b>Pachet de jucători</b><small>nota 80–95</small><span class="pr">15.000 🪙</span></div>
     <div class="sp-item sp-coin" id="csChamp"><span class="fl">🏆</span><b>Pachet Campion</b><small>Mascherano, Puyol, Pirlo, Kaká...</small><span class="pr">60.000 🪙</span></div>
     <div class="sp-item sp-coin" id="csGems"><span class="fl">💎</span><b>1.000 gemuri</b><small>schimbă banii pe gemuri</small><span class="pr">12.000 🪙</span></div>

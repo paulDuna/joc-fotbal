@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 56;
+const BUILD = 57;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -2074,7 +2074,9 @@ function renderHome() {
     sum += cardOvr(p.d, p.role);
     return cardHTML(p.d, p.role).replace('class="card ', `data-i="${i}" style="left:${left}%;top:${top}%" class="card `);
   }).join('');
-  $('hmOvr').textContent = '⭐ Echipă ' + Math.round(sum / team.length);
+  const mine = TEAMS[0].id === prog.myClub;
+  $('hmOvr').textContent = (mine ? '⭐ Echipa mea ' : '👕 Echipă ') + Math.round(sum / team.length);
+  $('hmMyTeam').classList.toggle('hidden', mine); $('hmMyTeam').textContent = '⭐ Înapoi la echipa mea: ' + findClub(prog.myClub).club.name;
 }
 function showHome() {
   game.state = 'menu'; $('menu').classList.add('hidden'); $('hmCard').classList.add('hidden');
@@ -2099,12 +2101,13 @@ $('hmPitch').addEventListener('click', (e) => {          // atingi un card: il v
 $('hmCard').addEventListener('click', (e) => {
   const b = e.target.closest('.up-btn'); if (b) { upgradePlayer(+b.dataset.i); return; }
   const tb = e.target.closest('.tr-btn'); if (tb) { trainPlayer(+tb.dataset.i); return; }
-  const rb = e.target.closest('.rp-btn'); if (rb) { $('hmCard').classList.add('hidden'); openCollection(+rb.dataset.i); return; }
+  const rb = e.target.closest('.rp-btn'); if (rb) { if (TEAMS[0].id !== prog.myClub) return toast('Jucătorii din colecție intră doar în echipa ta: ' + findClub(prog.myClub).club.name + ' ⭐', 3); $('hmCard').classList.add('hidden'); openCollection(+rb.dataset.i); return; }
   if (e.target.closest('.up-side') || e.target.closest('.card')) return;
   $('hmCard').classList.add('hidden');
 });
 $('hmPlay').addEventListener('click', () => openPlay());                                       // JOACĂ: Versus / Head-to-Head cu ligi
 $('hmDaily').addEventListener('click', () => openDaily());
+$('hmMyTeam').addEventListener('click', () => { applyClubs([prog.myClub, clubIds[1] !== prog.myClub ? clubIds[1] : clubIds[0]]); renderHome(); toast('⭐ Joci cu echipa ta!', 2); });
 $('hmTrain').addEventListener('click', () => { initAudio(); goFullscreen(); openTrain(); });   // antrenament: provocari + meci amical
 $('hmPacks').addEventListener('click', () => openShop());
 $('hmGems').addEventListener('click', () => openShop());
@@ -2333,14 +2336,14 @@ function rankResult(mode, won) {                          // aplica rezultatul m
   return '\n' + RANK_MODES[mode].ic + ' ' + RANK_MODES[mode].n + ': ' + t + '\n' + divLine(r);
 }
 function rankOpponent(div) {                              // adversar pe masura ligii: echipe slabe jos, cele mai tari sus
-  const all = COUNTRIES.flatMap((c) => c.clubs).filter((k) => k.id !== clubIds[0]).sort((a, b) => clubRating(a) - clubRating(b));
+  const all = COUNTRIES.flatMap((c) => c.clubs).filter((k) => k.id !== prog.myClub && k.id !== 'legch').sort((a, b) => clubRating(a) - clubRating(b));
   const mid = Math.round(div / CHAMP * (all.length - 1)), i = clamp(mid + Math.floor(Math.random() * 7) - 3, 0, all.length - 1);
   return all[i].id;
 }
 function startRanked(mode) {
   const r = prog.rank[mode];
   $('playPanel').classList.add('hidden');
-  applyClubs([clubIds[0], rankOpponent(r.div)]);
+  applyClubs([prog.myClub, rankOpponent(r.div)]);              // in JOACĂ joci mereu cu echipa ta
   game.rankDiff = RANK_DIFF[r.div]; rankPending = mode;
   goFullscreen(); startMatch(1);
   setTimeout(() => toast(RANK_MODES[mode].ic + ' ' + RANK_MODES[mode].n + ' · ' + divLine(r), 3), 600);
@@ -2396,7 +2399,7 @@ function cardD(c) {                                       // jucatorul (statisti
   return c.slot[0] === 'x' ? t.players[i] : t.bench[i];
 }
 function applySquad(team) {                               // pune in echipa cardurile alese din colectie
-  const sq = prog.squad[team.id]; if (!sq) return team;
+  const sq = team.id === prog.myClub && prog.squad[team.id]; if (!sq) return team;   // cardurile din colectie intra doar in echipa ta
   sq.forEach((uid, i) => { const c = uid && prog.coll.find((x) => x.uid === uid); const d = c && cardD(c); if (d) team.players[i] = d; });
   return team;
 }
@@ -2444,7 +2447,7 @@ function sellPrice(c) {                                   // in bani 🪙
   if (c.ovr < 80) return 500;
   return SELL_INDEX[c.ovr] || 10000 + (c.ovr - 95) * 2000;
 }
-const usedUids = () => new Set(Object.values(prog.squad).flat().filter(Boolean));   // cei din echipele tale nu se pot vinde
+const usedUids = () => new Set((prog.squad[prog.myClub] || []).filter(Boolean));   // cei din echipele tale nu se pot vinde
 let sellPick = null;
 function openSell() {
   collSlot = 'sell'; sellPick = null;
@@ -2496,7 +2499,35 @@ function checkMonthGift() {
   $('giftModal').classList.remove('hidden');
   $('giftOk').onclick = () => { prog.giftMonth = m; saveProg(); addGems(MONTH_GIFT, 'cadou lunar 🎁'); $('giftModal').classList.add('hidden'); sfx.goal(); };
 }
-function openShop() { $('shopPanel').classList.remove('hidden'); updateGems(); $('spCount').textContent = prog.coll.length + ' carduri'; $('spRange').textContent = 'un jucător adevărat, nota 80–' + packCap(); }
+// pachetul care se schimba la fiecare 2 saptamani (din doua in doua: All-Time cu legende)
+const PACK_ROT = [
+  { ic: '⭐', n: 'All-Time Legends', clubs: ['legw', 'legro'] }, { ic: '🇪🇸', n: 'La Liga', countries: ['es'] },
+  { ic: '⭐', n: 'All-Time Legends', clubs: ['legw', 'legro'] }, { ic: '🏴', n: 'Premier League', countries: ['en'] },
+  { ic: '⭐', n: 'All-Time Legends', clubs: ['legw', 'legro'] }, { ic: '🇮🇹', n: 'Serie A', countries: ['it'] },
+  { ic: '⭐', n: 'All-Time Legends', clubs: ['legw', 'legro'] }, { ic: '🇩🇪', n: 'Bundesliga', countries: ['de'] },
+  { ic: '⭐', n: 'All-Time Legends', clubs: ['legw', 'legro'] }, { ic: '🇫🇷', n: 'Ligue 1', countries: ['fr'] },
+  { ic: '⭐', n: 'All-Time Legends', clubs: ['legw', 'legro'] }, { ic: '🌍', n: 'Restul lumii', countries: ['pt', 'nl', 'tr', 'sa', 'us', 'br', 'ar', 'ro'] },
+];
+const ROT_DAYS = 14, ROT_START = Date.UTC(2026, 10, 23);
+function packRot() {
+  const el = (Date.now() - ROT_START) / 864e5, n = Math.floor(el / ROT_DAYS);
+  return Object.assign({ left: Math.max(1, Math.ceil(ROT_DAYS - (el - n * ROT_DAYS))) }, PACK_ROT[((n % PACK_ROT.length) + PACK_ROT.length) % PACK_ROT.length]);
+}
+const ROT_GEMS = 6000, ROT_COINS = 18000;
+function rotCard() {
+  const r = packRot(), lo = 80, hi = Math.max(packCap(), 95);
+  const pool = cardPool().filter((p) => p.ovr >= lo && p.ovr <= hi && (r.clubs ? r.clubs.includes(p.club) : r.countries.includes(p.country.id)));
+  const w = pool.map((p) => Math.exp(-(p.ovr - lo) / 3.5)), sum = w.reduce((a, b) => a + b, 0);
+  let x = Math.random() * sum, p = pool[pool.length - 1]; for (let i = 0; i < pool.length; i++) { x -= w[i]; if (x <= 0) { p = pool[i]; break; } }
+  const c = addToCollection(p); openPlayerReveal(p.country, p.club, cardD(c), p.role);
+}
+function buyRot(coins) {
+  if (coins ? prog.coins < ROT_COINS : prog.gems < ROT_GEMS) return toast('Îți mai trebuie ' + (coins ? (ROT_COINS - prog.coins).toLocaleString('ro-RO') + ' 🪙' : (ROT_GEMS - prog.gems).toLocaleString('ro-RO') + ' 💎'), 3);
+  if (coins) prog.coins -= ROT_COINS; else prog.gems -= ROT_GEMS;
+  saveProg(); updateGems(); rotCard();
+}
+$('spRot').addEventListener('click', () => buyRot(false));
+$('csRot').addEventListener('click', () => buyRot(true));function openShop() { const r = packRot(); $('spRotT').textContent = r.ic + ' ' + r.n; $('csRotT').textContent = r.ic + ' ' + r.n; document.querySelectorAll('.rot-left').forEach((el) => { el.textContent = 'se schimbă în ' + r.left + (r.left === 1 ? ' zi' : ' zile'); }); $('shopPanel').classList.remove('hidden'); updateGems(); $('spCount').textContent = prog.coll.length + ' carduri'; $('spRange').textContent = 'un jucător adevărat, nota 80–' + packCap(); }
 $('spPlayer').addEventListener('click', buyPlayerPack);
 $('spTeams').addEventListener('click', () => { $('shopPanel').classList.add('hidden'); openPacks(); });
 $('spColl').addEventListener('click', () => openCollection(null));
@@ -2699,6 +2730,7 @@ function slalomReset(text) {
 // ---------- echipele reale: alegi tara, apoi clubul (al tau si al calculatorului) ----------
 let clubIds = ['rma', 'fcb'];
 try { const s = JSON.parse(localStorage.getItem('fotbal_clubs') || 'null'); if (Array.isArray(s) && findClub(s[0]) && findClub(s[1])) clubIds = s; } catch (_) {}
+if (!prog.myClub || !findClub(prog.myClub)) { prog.myClub = clubIds[0]; saveProg(); }   // ECHIPA TA: aici intra jucatorii cumparati; ramane a ta chiar daca joci cu alte echipe
 const badgeCss = (t) => `background:linear-gradient(135deg, ${hex(t.color)} 0 55%, ${hex(t.shorts)} 55% 100%)`;
 function applyClubs(ids) {
   const a = findClub(ids[0]) || findClub('rma'), b = findClub(ids[1]) || findClub('fcb');
@@ -2746,7 +2778,7 @@ $('pickPanel').addEventListener('click', (e) => {
 $('pkDone').addEventListener('click', () => {
   if (onboarding) {                                       // adversarul: alta echipa din aceeasi tara
     const ctry = findClub(pkSel[0]).country; pkSel[1] = (ctry.clubs.find((k) => k.id !== pkSel[0]) || findClub('fcb').club).id;
-    onboarding = false; prog.onboarded = true; saveProg(); $('pickPanel').classList.remove('onboard'); $('pkTitle').textContent = 'Alege echipele';
+    onboarding = false; prog.onboarded = true; prog.myClub = pkSel[0]; saveProg(); $('pickPanel').classList.remove('onboard'); $('pkTitle').textContent = 'Alege echipele';
     toast('⚽ Super! Echipa ta: ' + findClub(pkSel[0]).club.name, 3);
   }
   if (pkSel[0] === pkSel[1]) return toast('Alege două echipe diferite', 2);
@@ -3063,6 +3095,22 @@ if (new URLSearchParams(location.search).has('cointest')) {    // test: bani, ob
 }
 if (new URLSearchParams(location.search).has('dailyshot')) setTimeout(() => { prog.obj = { date: today(), got: [0], win: 2, goals: 5 }; showHome(); openDaily(); }, 0);
 if (new URLSearchParams(location.search).has('seasonshot')) setTimeout(() => { showHome(); openWinter(); }, 0);
+if (new URLSearchParams(location.search).has('myteamtest')) {  // test: echipa mea ramane, pachetul de 2 saptamani
+  const res = [], saved = JSON.stringify(prog), savedClubs = clubIds.slice();
+  setTimeout(() => {
+    try {
+      prog.myClub = 'rma'; prog.coll = []; prog.squad = {}; applyClubs(['rma', 'fcb']);
+      const c = addToCollection(pickWeighted(90, 95)); prog.squad.rma = [0, 0, 0, 0, 0, 0, 0, 0, 0, c.uid, 0]; applyClubs(['rma', 'fcb']);
+      res.push('echipa mea: atacant=' + TEAMS[0].players[9].name + ' (card ' + cardD(c).name + ')');
+      applyClubs(['liv', 'fcb']); showHome(); res.push('joc cu Liverpool: atacant=' + TEAMS[0].players[9].name + ' buton inapoi=' + !$('hmMyTeam').classList.contains('hidden') + ' ' + $('hmOvr').textContent);
+      prog.rank.vs = { div: 2, stage: 3, stars: 0, shields: 5, champ: 0 }; startRanked('vs'); res.push('JOACĂ cu: ' + TEAMS[0].name + ' vs ' + TEAMS[1].name); toMenu();
+      $('hmMyTeam').click(); res.push('inapoi: ' + TEAMS[0].name + ' atacant=' + TEAMS[0].players[9].name);
+      const r = packRot(); prog.gems = 7000; openShop(); $('spRot').click(); res.push('pachet ' + r.n + ' (' + r.left + ' zile): gemuri=' + prog.gems + ' card=' + prog.coll[prog.coll.length - 1].club);
+    } catch (e) { res.push('ERR ' + e.stack); }
+    prog = JSON.parse(saved); saveProg(); applyClubs(savedClubs);
+    const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = res.join(' | '); document.body.append(pre);
+  }, 0);
+}
 if (new URLSearchParams(location.search).has('ranktest')) {    // test: ligi, steluțe, protectoare, FC Champion
   const res = [], saved = JSON.stringify(prog);
   setTimeout(() => {
