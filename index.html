@@ -93,6 +93,25 @@
   body.touch #teamBtn { top: 6px; right: calc(52px + env(safe-area-inset-right)); width: 36px; height: 36px; }
   #camBtn { position: fixed; top: 12px; right: calc(108px + env(safe-area-inset-right)); width: 40px; height: 40px; border-radius: 50%; background: rgba(12,18,28,.8); display: flex; align-items: center; justify-content: center; font-size: 19px; cursor: pointer; }
   body.touch #camBtn { top: 6px; right: calc(96px + env(safe-area-inset-right)); width: 36px; height: 36px; }
+  /* ---- prima pornire si deschideri aur/argint ---- */
+  #pickPanel.onboard .pk-sides > b, #pickPanel.onboard .pk-side[data-s="1"] { display: none; }
+  #pickPanel.onboard .pk-title { font-size: 26px; color: #ffd34d; }
+  #packOpen.gold { background: radial-gradient(circle, #8a5a00 0%, #2a1600 55%, #0a0500 100%); }
+  #packOpen.gold::before { background: repeating-conic-gradient(rgba(255,215,90,.35) 0 7deg, transparent 7deg 14deg); animation-duration: 6s; }
+  #packOpen.gold::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+    background-image: radial-gradient(2px 2px at 20% 30%, #fff6c0, transparent), radial-gradient(3px 3px at 70% 20%, #ffe27a, transparent), radial-gradient(2px 2px at 40% 80%, #fff, transparent), radial-gradient(3px 3px at 85% 65%, #ffd34d, transparent), radial-gradient(2px 2px at 10% 70%, #fff3b0, transparent);
+    animation: poSpark 1.2s ease-in-out infinite alternate; }
+  @keyframes poSpark { from { opacity: .4; transform: translateY(0); } to { opacity: 1; transform: translateY(-12px); } }
+  #packOpen.silver { background: radial-gradient(circle, #5a6270 0%, #1c2028 60%, #07090c 100%); }
+  #packOpen.silver::before { background: repeating-conic-gradient(rgba(220,228,240,.18) 0 8deg, transparent 8deg 16deg); }
+  .po-tier { font-size: 30px; font-weight: 900; letter-spacing: 3px; margin-bottom: 10px; animation: inFade .5s both; }
+  #packOpen.gold .po-tier { color: #ffe27a; text-shadow: 0 0 18px rgba(255,200,60,.9); } #packOpen.silver .po-tier { color: #e6ebf2; text-shadow: 0 0 10px rgba(255,255,255,.5); }
+  #packOpen.gold .po-card .card { box-shadow: 0 0 80px rgba(255,200,60,1), 0 0 30px rgba(255,240,160,.9); }
+  #packOpen.silver .po-card .card { box-shadow: 0 0 40px rgba(220,230,245,.7); }
+  .po-card.shine .card::before { content: ''; position: absolute; top: -50%; left: -60%; width: 40%; height: 200%; transform: rotate(20deg); z-index: 2;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.75), transparent); animation: poShine 1.6s .9s ease-in-out infinite; }
+  @keyframes poShine { 0% { left: -60%; } 60%, 100% { left: 130%; } }
+  body.touch .po-tier { font-size: 20px; margin-bottom: 4px; }
   /* ---- shop, colectie, cadou lunar, training ---- */
   #shopPanel, #collPanel { position: fixed; inset: 0; z-index: 48; display: flex; flex-direction: column; gap: 10px; padding: 10px calc(14px + env(safe-area-inset-right)) 10px calc(14px + env(safe-area-inset-left)); box-sizing: border-box; background: radial-gradient(ellipse at top, #24304f, #070b16 70%); }
   .sp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
@@ -320,7 +339,7 @@
   <div class="box">
     <h1>⚙️ Setări</h1>
     <div class="opts"><div class="opt" id="setBack">◀ Înapoi la echipă</div></div>
-    <p class="sub">Albaștrii vs. Roșiii · 90 de minute · prelungiri · penalty-uri · <b style="color:#ffd84a">versiunea 47</b></p>
+    <p class="sub">Albaștrii vs. Roșiii · 90 de minute · prelungiri · penalty-uri · <b style="color:#ffd84a">versiunea 48</b></p>
     <div class="opts menu-opts">
       <div class="opt" data-mode="1"><kbd class="keysOnly">1</kbd> <span class="keysOnly">Un jucător (contra calculatorului)</span><span class="touchOnly">▶ Joacă</span></div>
       <div class="opt keysOnly" data-mode="2"><kbd>2</kbd> Doi jucători</div>
@@ -386,7 +405,7 @@
 <div id="shopPanel" class="hidden">
   <div class="pk-top"><b class="pk-title">🛒 Shop</b><span class="gems pp-gems"></span><div class="hm-btn pk-done" id="spBack">◀ Înapoi</div></div>
   <div class="sp-grid">
-    <div class="sp-item sp-gold" id="spPlayer"><span class="fl">🃏</span><b>Pachet de jucători</b><small>un jucător adevărat, nota 80–95</small><span class="pr">5.000 💎</span></div>
+    <div class="sp-item sp-gold" id="spPlayer"><span class="fl">🃏</span><b>Pachet de jucători</b><small id="spRange">un jucător adevărat, nota 80–95</small><span class="pr">5.000 💎</span></div>
     <div class="sp-item" id="spTeams"><span class="fl">🎁</span><b>Pachete de echipe</b><small>deblochează o echipă nouă</small><span class="pr">de la 4.000 💎</span></div>
     <div class="sp-item sp-blue" id="spColl"><span class="fl">🗂</span><b>Colecția mea</b><small id="spCount"></small><span class="pr">vezi cardurile</span></div>
   </div>
@@ -410,7 +429,7 @@
 <div id="packOpen" class="hidden"><div class="po-stage" id="poStage"></div><div class="po-tap">Atinge pentru a continua</div></div>
 <div id="pickPanel" class="hidden">
   <div class="pk-top">
-    <b class="pk-title">Alege echipele</b>
+    <b class="pk-title" id="pkTitle">Alege echipele</b>
     <div class="pk-sides"><div class="pk-side sel" data-s="0">👤 Echipa ta<br><span id="pkMine"></span></div><b>VS</b><div class="pk-side" data-s="1">🤖 Calculator<br><span id="pkOpp"></span></div></div>
     <div class="hm-btn pk-done" id="pkDone">✔ Gata</div>
   </div>
