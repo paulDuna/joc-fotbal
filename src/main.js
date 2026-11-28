@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 48;
+const BUILD = 49;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -1922,10 +1922,44 @@ function cardOvr(d, role) {                               // nota jucatorului, d
 }
 const cardTier = (o) => (o >= 88 ? 'special' : o >= 80 ? 'gold' : o >= 70 ? 'silver' : 'bronze');
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+// portretul de pe card: capul 3D al jucatorului (frizura, barba, piele) randat o data intr-o imagine mica
+const PORTRAITS = new Map();
+let portraitRig = null;
+function portrait(d) {
+  const key = (d.from || '') + ':' + d.name + ':' + (d.s || '') + (d.b ? 'b' : '') + (d.h || '') + (d.t || 0);
+  if (PORTRAITS.has(key)) return PORTRAITS.get(key);
+  try {
+    if (!portraitRig) {
+      const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, 0.1, 10);
+      cam.position.set(0.12, 0.03, 0.78); cam.lookAt(0, -0.05, 0);
+      sc.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.4));
+      const key1 = new THREE.DirectionalLight(0xffffff, 2.2); key1.position.set(1, 1.2, 2); sc.add(key1);
+      const rim = new THREE.DirectionalLight(0x9fd0ff, 1.2); rim.position.set(-1.5, 0.6, -1); sc.add(rim);
+      const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.2, 32, 20), new THREE.MeshStandardMaterial({ color: 0x334455, roughness: 0.7 }));
+      shoulders.scale.set(1.45, 0.75, 0.75); shoulders.position.set(0, -0.3, -0.03); sc.add(shoulders);   // umeri rotunjiti in culoarea tricoului
+      const rt = new THREE.WebGLRenderTarget(128, 128); rt.texture.colorSpace = THREE.SRGBColorSpace;
+      const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+      portraitRig = { sc, cam, rt, cv, ctx: cv.getContext('2d'), buf: new Uint8Array(128 * 128 * 4), shoulders, head: null };
+    }
+    const R = portraitRig;
+    if (R.head) R.sc.remove(R.head);
+    R.head = makeHead({ skinTone: d.t, hair: d.h, num: d.num, style: d.s, beard: d.b }); R.head.position.y = 0.0; R.sc.add(R.head);
+    const team = TEAMS.find((t) => t.players.concat(t.bench || []).includes(d));
+    R.shoulders.material.color.set(team ? team.color : 0x334455);
+    const prevT = renderer.getRenderTarget(), prevC = new THREE.Color(); renderer.getClearColor(prevC); const prevA = renderer.getClearAlpha();
+    renderer.setRenderTarget(R.rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(R.sc, R.cam);
+    renderer.readRenderTargetPixels(R.rt, 0, 0, 128, 128, R.buf);
+    renderer.setRenderTarget(prevT); renderer.setClearColor(prevC, prevA);
+    const img = R.ctx.createImageData(128, 128);
+    for (let y = 0; y < 128; y++) img.data.set(R.buf.subarray((127 - y) * 512, (128 - y) * 512), y * 512);   // imaginea vine cu susul in jos
+    R.ctx.putImageData(img, 0, 0);
+    const url = R.cv.toDataURL('image/png'); PORTRAITS.set(key, url); return url;
+  } catch (_) { PORTRAITS.set(key, ''); return ''; }
+}
 function cardHTML(d, role, big) {
   const o = cardOvr(d, role), skin = hex(SKIN[d.t] ?? SKIN[0]), hair = d.s === 'bald' ? 'transparent' : hex(d.h ?? 0x18120e);
   const stats = big ? `<div class="c-stats"><span><b>${d.spd}</b>VIT</span><span><b>${d.dri}</b>DRI</span><span><b>${d.sho}</b>ȘUT</span><span><b>${d.def}</b>${role === 'G' ? 'REF' : 'DEF'}</span><span><b>${d.pas}</b>PAS</span><span><b>${Math.round((d.spd + d.def) / 2)}</b>FIZ</span></div>` : '';
-  return `<div class="card ${d.winter ? 'winter' : cardTier(o)}">${d.lvl ? `<span class="c-lvl">⬆${d.lvl}</span>` : ''}${d.train ? `<span class="c-tr">🏋${d.train}</span>` : ''}<span class="c-ovr">${o}</span><span class="c-pos">${POS_RO[role]}</span><span class="c-av" style="background:${skin}"><i style="background:${hair}"></i></span>${stats}<span class="c-name">${d.name}</span></div>`;
+  return `<div class="card ${d.winter ? 'winter' : cardTier(o)}">${d.lvl ? `<span class="c-lvl">⬆${d.lvl}</span>` : ''}${d.train ? `<span class="c-tr">🏋${d.train}</span>` : ''}<span class="c-ovr">${o}</span><span class="c-pos">${POS_RO[role]}</span>${(() => { const ph = portrait(d); return ph ? `<span class="c-av ph" style="background-image:url(${ph})"></span>` : `<span class="c-av" style="background:${skin}"><i style="background:${hair}"></i></span>`; })()}${stats}<span class="c-name">${d.name}</span></div>`;
 }
 function renderHome() {
   const team = squad[myTeam], pitch = $('hmPitch'); let sum = 0;
