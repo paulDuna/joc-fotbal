@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 49;
+const BUILD = 50;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -1759,6 +1759,7 @@ function loadPeer() {
 }
 function netClose() {
   const c = net.conn, pr = net.peer;
+  try { net.peer2 && net.peer2.destroy(); } catch (_) {} net.peer2 = null;
   net.role = null; net.conn = null; net.peer = null; net.snap = null; net.names = null;
   REMOTE.keys.clear(); REMOTE.pressed.clear(); REMOTE.released.clear(); REMOTE.stick.mag = 0;
   try { c && c.close(); } catch (_) {}
@@ -1775,23 +1776,30 @@ function showNetPanel(v) {
   $('netPanel').classList.toggle('hidden', !v);
   if (v) { $('netChoose').classList.remove('hidden'); $('netCodeBox').classList.add('hidden'); $('netJoinBox').classList.add('hidden'); setNetStatus('Unul dintre voi creează jocul, celălalt intră cu codul. Fiți pe internet amândoi.'); }
 }
+// porecla: din ea se face un "nume de gasit" pe internet (fara diacritice, doar litere si cifre)
+const slug = (s) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16);
+function showQR(code) {                                  // cod QR cu link-ul de intrare: prietenul il scaneaza si intra direct
+  const box = $('netQR'); box.innerHTML = '';
+  const url = GAME_URL + '?join=' + code;
+  const draw = () => { try { new window.QRCode(box, { text: url, width: 150, height: 150 }); } catch (_) {} };
+  if (window.QRCode) return draw();
+  const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; s.onload = draw; document.head.append(s);
+}
 async function netHost(forced) {
   $('netChoose').classList.add('hidden'); setNetStatus('Se pregătește jocul...');
   try { await loadPeer(); } catch (_) { return setNetStatus('Nu am putut porni jocul online. Verifică internetul.'); }
   const code = forced || String(1000 + Math.floor(Math.random() * 9000));
-  const peer = new Peer('fotbal3d-' + code); net.peer = peer;
-  peer.on('open', () => { $('netCode').textContent = code; $('netCodeBox').classList.remove('hidden'); setNetStatus('Spune-i prietenului codul de mai jos. Așteptăm să intre...'); });
-  peer.on('error', (e) => { if (e.type === 'unavailable-id') { peer.destroy(); net.peer = null; netHost(); } else setNetStatus('Eroare: ' + e.type + '. Încearcă din nou.'); });
-  peer.on('connection', (conn) => {
+  const onConn = (conn) => {
     if (net.conn) { conn.close(); return; }
     net.conn = conn;
     conn.on('open', () => {
       net.role = 'host'; net.frame = 0;
-      conn.send({ t: 'start', team: 1 - myTeam, clubs: clubIds });   // prietenul primeste aceleasi echipe
+      conn.send({ t: 'start', team: 1 - myTeam, clubs: clubIds, name: prog.name || '' });   // prietenul primeste aceleasi echipe
       showNetPanel(false); goFullscreen(); startMatch(2, true);
       toast('Prietenul a intrat! Tu ești ' + TEAMS[myTeam].name, 3);
     });
     conn.on('data', (m) => {
+      if (m && m.t === 'hi') return toast('🤝 ' + (m.name || 'Prietenul') + ' joacă cu tine!', 3);
       if (!m || m.t !== 'i') return;
       REMOTE.keys = new Set(m.k);
       for (const c of m.p) REMOTE.pressed.add(c);
@@ -1799,26 +1807,57 @@ async function netHost(forced) {
       REMOTE.stick.x = m.s[0]; REMOTE.stick.z = m.s[1]; REMOTE.stick.mag = m.s[2];
     });
     conn.on('close', netLost); conn.on('error', netLost);
-  });
+  };
+  const peer = new Peer('fotbal3d-' + code); net.peer = peer;
+  peer.on('open', () => { $('netCode').textContent = code; $('netCodeBox').classList.remove('hidden'); showQR(code); setNetStatus('Prietenul te găsește în 3 feluri: după poreclă, după cod sau scanând codul QR. Așteptăm...'); });
+  peer.on('error', (e) => { if (e.type === 'unavailable-id') { peer.destroy(); net.peer = null; netHost(); } else setNetStatus('Eroare: ' + e.type + '. Încearcă din nou.'); });
+  peer.on('connection', onConn);
+  $('netNameLine').textContent = prog.name ? 'Porecla ta: ' + prog.name : '';
+  if (prog.name && slug(prog.name)) {                      // a doua "adresa": dupa porecla
+    const np = new Peer('fotbal3d-n-' + slug(prog.name)); net.peer2 = np;
+    np.on('connection', onConn);
+    np.on('open', () => { $('netNameLine').textContent = '👤 sau caută-mă după poreclă: ' + prog.name; });
+    np.on('error', (e) => { if (e.type === 'unavailable-id') $('netNameLine').textContent = '(porecla „' + prog.name + '” e folosită acum de altcineva · folosește codul)'; });
+  }
 }
-async function netJoin(code) {
-  if (!/^\d{4}$/.test(code)) return setNetStatus('Codul are 4 cifre.');
-  setNetStatus('Caut jocul ' + code + '...');
+async function netJoin(input) {
+  input = (input || '').trim();
+  const isCode = /^\d{4}$/.test(input);
+  if (!isCode && !slug(input)) return setNetStatus('Scrie porecla prietenului sau codul de 4 cifre.');
+  const id = isCode ? 'fotbal3d-' + input : 'fotbal3d-n-' + slug(input);
+  setNetStatus(isCode ? 'Caut jocul ' + input + '...' : 'Îl caut pe ' + input + '...');
   try { await loadPeer(); } catch (_) { return setNetStatus('Nu am putut porni jocul online. Verifică internetul.'); }
   const peer = new Peer(); net.peer = peer;
   peer.on('open', () => {
-    const conn = peer.connect('fotbal3d-' + code, { reliable: true }); net.conn = conn;
-    conn.on('open', () => setNetStatus('Conectat! Pornește meciul...'));
+    const conn = peer.connect(id, { reliable: true }); net.conn = conn;
+    conn.on('open', () => { setNetStatus('Conectat! Pornește meciul...'); try { conn.send({ t: 'hi', name: prog.name || '' }); } catch (_) {} });
     conn.on('data', onClientData);
     conn.on('close', netLost); conn.on('error', netLost);
   });
-  peer.on('error', (e) => setNetStatus(e.type === 'peer-unavailable' ? 'Nu există joc cu codul ' + code + '. Verifică codul.' : 'Eroare: ' + e.type + '. Încearcă din nou.'));
+  peer.on('error', (e) => setNetStatus(e.type === 'peer-unavailable' ? (isCode ? 'Nu există joc cu codul ' + input : 'Nu am găsit pe „' + input + '”. A apăsat „Creează joc”?') : 'Eroare: ' + e.type + '. Încearcă din nou.'));
 }
-function onClientData(m) {
+// scanarea codului QR cu camera, direct din joc (unde telefonul stie); altfel cu aplicatia camerei
+let scanStream = null;
+async function startScan() {
+  if (!('BarcodeDetector' in window) || !navigator.mediaDevices) return toast('Deschide aplicația Cameră a telefonului și îndreapt-o spre codul QR al prietenului 📷', 5);
+  try {
+    const det = new window.BarcodeDetector({ formats: ['qr_code'] });
+    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    const v = $('scanVideo'); v.srcObject = scanStream; await v.play(); $('scanBox').classList.remove('hidden');
+    const loop = async () => {
+      if (!scanStream) return;
+      try { const r = await det.detect(v); const m = r[0] && /join=(\d{4})/.exec(r[0].rawValue || ''); if (m) { stopScan(); $('netInput').value = m[1]; return netJoin(m[1]); } } catch (_) {}
+      requestAnimationFrame(loop);
+    };
+    loop();
+  } catch (_) { stopScan(); toast('Nu pot porni camera. Folosește aplicația Cameră a telefonului 📷', 4); }
+}
+function stopScan() { if (scanStream) scanStream.getTracks().forEach((t) => t.stop()); scanStream = null; $('scanBox').classList.add('hidden'); }function onClientData(m) {
   if (!m) return;
   if (m.t === 'start') {                                 // incepe meciul la prieten
     net.role = 'client'; net.team = m.team; net.frame = 0;
     if (m.clubs) { applyClubs(m.clubs); myTeam = 0; }
+    if (m.name) setTimeout(() => toast('🤝 Joci cu ' + m.name + '!', 3), 3200);
     showNetPanel(false); goFullscreen();
     game.mode = 2; game.score = [0, 0]; game.pens = null; game.half = 1; game.time = 0; updateScore();
     players.length = 0; players.push(...allPlayers);
@@ -1895,6 +1934,28 @@ function clientTick(dt) {
   }
 }
 $('netOpen').addEventListener('click', () => { initAudio(); showNetPanel(true); });
+$('netScan').addEventListener('click', () => startScan());
+$('scanClose').addEventListener('click', () => stopScan());
+// porecla jucatorului (o alegi la prima pornire; o poti schimba din ecranul principal)
+let nameCb = null;
+function openName(cb) {
+  nameCb = cb || null; $('nameInput').value = prog.name || '';
+  $('nameModal').classList.remove('hidden'); setTimeout(() => $('nameInput').focus(), 100);
+}
+function saveName() {
+  const v = $('nameInput').value.trim().slice(0, 16);
+  if (!slug(v)) return toast('Scrie o poreclă (litere sau cifre)', 2);
+  prog.name = v; saveProg(); $('nameModal').classList.add('hidden'); renderName();
+  toast('👤 Salut, ' + v + '!', 2.5); const cb = nameCb; nameCb = null; if (cb) cb();
+}
+function renderName() { $('hmName').textContent = '👤 ' + (prog.name || 'Alege o poreclă'); }
+$('nameOk').addEventListener('click', saveName);
+$('nameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveName(); e.stopPropagation(); });
+$('hmName').addEventListener('click', () => openName());
+{                                                         // link din codul QR: ?join=1234 -> intra direct in jocul prietenului
+  const j = new URLSearchParams(location.search).get('join');
+  if (/^\d{4}$/.test(j || '')) setTimeout(() => { showNetPanel(true); $('netChoose').classList.add('hidden'); $('netJoinBox').classList.remove('hidden'); $('netInput').value = j; netJoin(j); }, 1200);
+}
 {                                                       // test: ?nettest=host|join&code=NNNN (doua browsere)
   const q = new URLSearchParams(location.search), nt = q.get('nettest');
   if (nt) {
@@ -1903,11 +1964,11 @@ $('netOpen').addEventListener('click', () => { initAudio(); showNetPanel(true); 
       if (nt === 'join' && net.role === 'client' && !sent) { LOCAL.keys.add('KeyD'); sent = true; }
       pre.textContent = JSON.stringify({ role: net.role, state: game.state, frame: net.frame, status: $('netStatus').textContent, remote: [...REMOTE.keys], snap: !!net.snap, ctrl: humans.map((h) => h.ctrl && h.ctrl.d.name), ball: [r2(ball.x), r2(ball.z)] });
     }, 300);
-    showNetPanel(true); if (nt === 'host') netHost(q.get('code')); else netJoin(q.get('code'));
+    setTimeout(() => { if (q.get('name')) prog.name = q.get('name'); showNetPanel(true); if (nt === 'host') netHost(q.get('code')); else netJoin(q.get('code')); }, 0);
   }
 }
 $('netHost').addEventListener('click', () => netHost());
-$('netJoin').addEventListener('click', () => { $('netChoose').classList.add('hidden'); $('netJoinBox').classList.remove('hidden'); setNetStatus('Scrie codul de 4 cifre de pe telefonul prietenului.'); $('netInput').focus(); });
+$('netJoin').addEventListener('click', () => { $('netChoose').classList.add('hidden'); $('netJoinBox').classList.remove('hidden'); setNetStatus('Scrie porecla prietenului sau codul lui de 4 cifre, sau scanează codul QR.'); $('netInput').focus(); });
 $('netGo').addEventListener('click', () => netJoin($('netInput').value.trim()));
 $('netBack').addEventListener('click', () => { netClose(); showNetPanel(false); });
 
@@ -1972,7 +2033,7 @@ function renderHome() {
 }
 function showHome() {
   game.state = 'menu'; $('menu').classList.add('hidden'); $('hmCard').classList.add('hidden');
-  renderHome(); updateGems(); $('home').classList.remove('hidden'); if (homeReady) setTimeout(checkMonthGift, 400);
+  renderHome(); updateGems(); renderName(); $('home').classList.remove('hidden'); if (homeReady) setTimeout(checkMonthGift, 400);
   $('hmSeason').classList.toggle('hidden', SEASON !== 'winter'); $('hmSeasonSub').textContent = SEASON_END + ' · ❄️ ' + prog.snow + ' · ▶';
 }
 function showCardBig(i) {                                 // cardul mare, cu nivel si butonul de imbunatatire
@@ -2475,7 +2536,8 @@ function endIntro() {
   initAudio(); sfx.whistle(); sfx.goal();                // publicul te primeste
   $('intro').classList.add('fade'); setTimeout(() => $('intro').classList.add('hidden'), 750);
   game.state = 'menu'; showHome(); document.body.classList.remove('intro');
-  if (!prog.onboarded) setTimeout(openOnboard, 500);       // prima data: alege-ti echipa
+  if (!prog.name) setTimeout(() => openName(() => { if (!prog.onboarded) openOnboard(); }), 500);   // prima data: porecla, apoi echipa
+  else if (!prog.onboarded) setTimeout(openOnboard, 500);
 }
 if (![...new URLSearchParams(location.search).keys()].some((k) => k !== 'touch')) {   // la teste (?demo, ?sim...) sarim peste
   game.state = 'intro'; $('menu').classList.add('hidden'); $('home').classList.add('hidden'); $('intro').classList.remove('hidden'); document.body.classList.add('intro');
