@@ -285,7 +285,31 @@ export function buildWorld(scene, renderer, shadowSize = 2048) {
       if (life >= 1) s.sp.visible = false;
     }
   }
-  return { sun, crowdTex, ledTex, setNight, flare, update, isNight: () => night, setCrowdColors: (a, b) => stadium.setColors(a, b) };
+  // ---- iarna: ninge, iarba are bruma ----
+  const SN = 2600, snowPos = new Float32Array(SN * 3), snowVel = new Float32Array(SN);
+  for (let i = 0; i < SN; i++) { snowPos[i * 3] = (Math.random() - 0.5) * 160; snowPos[i * 3 + 1] = Math.random() * 40; snowPos[i * 3 + 2] = (Math.random() - 0.5) * 110; snowVel[i] = 1.2 + Math.random() * 1.6; }
+  const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+  const flakeTex = canvasTex(32, 32, (g) => { const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); });
+  const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ size: 0.7, map: flakeTex, transparent: true, depthWrite: false, opacity: 0.9 }));
+  snow.visible = false; snow.frustumCulled = false; scene.add(snow);
+  let winter = false;
+  function setWinter(on) {
+    winter = on; snow.visible = on;
+    pitch.material.color.set(on ? 0xdfe9f0 : 0xffffff);      // iarba putin "inghetata"
+    outer.material.color.set(on ? (night ? 0x2a4a32 : 0x8fa898) : (night ? 0x163a17 : 0x2f7429));
+  }
+  const updBase = update;
+  function update2(dt, t, excited) {
+    updBase(dt, t, excited);
+    if (!winter) return;
+    const a = snowGeo.attributes.position.array;
+    for (let i = 0; i < SN; i++) {
+      a[i * 3 + 1] -= snowVel[i] * dt; a[i * 3] += Math.sin(t * 0.7 + i) * 0.4 * dt;
+      if (a[i * 3 + 1] < 0) a[i * 3 + 1] = 38 + Math.random() * 4;
+    }
+    snowGeo.attributes.position.needsUpdate = true;
+  }
+  return { sun, crowdTex, ledTex, setNight: (on) => { setNight(on); if (winter) setWinter(true); }, flare, update: update2, isNight: () => night, setCrowdColors: (a, b) => stadium.setColors(a, b), setWinter };
 }
 
 // ---------- minge ----------

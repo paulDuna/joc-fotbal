@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 45;
+const BUILD = 46;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -382,7 +382,7 @@ let lastClock = '';
 function updateHud() {
   if (game.drill) {                                       // antrenament: in loc de ceas, timpul sau incercarea
     const d = game.drill;
-    const s = d.type === 'sprint' ? (d.phase === 'run' ? d.t.toFixed(1) + ' s' : '🏃 ' + (d.n + 1) + '/' + d.runs) : d.type === 'pass' ? (d.phase === 'done' ? d.final.toFixed(1) : d.t.toFixed(1)) + ' s' : '🎯 ' + Math.min(d.n + 1, d.total) + '/' + d.total;
+    const s = d.type === 'sprint' ? (d.phase === 'run' ? d.t.toFixed(1) + ' s' : '🏃 ' + (d.n + 1) + '/' + d.runs) : d.type === 'pass' ? (d.phase === 'done' ? d.final.toFixed(1) : d.t.toFixed(1)) + ' s' : d.type === 'slalom' ? '⛄ ' + (d.phase === 'done' ? d.final : d.t).toFixed(1) + ' s' : '🎯 ' + Math.min(d.n + 1, d.total) + '/' + d.total;
     if (d.type === 'pass') $('sc').textContent = '👟 ' + d.score + '/' + d.total;
     if (s !== lastClock) { $('clock').textContent = s; lastClock = s; }
     if (d.type === 'fk') $('sc').textContent = '⚽ ' + d.score;
@@ -583,7 +583,7 @@ function fkAimStep(h, dt) {
 }
 
 function restart(team, x, z, text, useGK, forced) {
-  if (game.drill) return game.drill.type === 'pass' ? passReset('Mingea a ieșit! +2 secunde') : drillOutcome(false, 'Pe lângă!');   // antrenament: mingea a iesit
+  if (game.drill) return game.drill.type === 'pass' ? passReset('Mingea a ieșit! +2 secunde') : game.drill.type === 'slalom' ? slalomReset('Mingea a ieșit! +2 secunde') : drillOutcome(false, 'Pe lângă!');   // antrenament: mingea a iesit
   ball.offside = ball.throwIn = ball.cornerK = ball.freeKick = null;
   let taker = forced && players.includes(forced) && !forced.isGK ? forced : null, best = 1e9;
   if (useGK) taker = gkOf(team);
@@ -665,7 +665,7 @@ function statLine() {
 }
 
 function goal(team) {
-  if (game.drill) return game.drill.type === 'pass' ? passReset('Mingea a ieșit! +2 secunde') : drillOutcome(true);
+  if (game.drill) return game.drill.type === 'pass' ? passReset('Mingea a ieșit! +2 secunde') : game.drill.type === 'slalom' ? slalomReset('Mingea a intrat în poartă! +2 secunde') : drillOutcome(true);
   game.score[team]++; updateScore();
   const sc = ball.lastPlayer;
   const who = sc ? (sc.team === team ? sc.d.name : 'autogol ' + sc.d.name) : '';
@@ -1340,7 +1340,7 @@ function shootoutStep(dt) {
     const t = (HALF_L - 0.5 - ball.x) / (ball.vx || 1), zc = ball.z + ball.vz * t;
     const hk = humans.find((x) => x.team === k.team);
     if (hk) SO.diveZ = soInput(hk) * 2.8;
-    else SO.diveZ = Math.random() < 0.38 * dk(k).gk ? clamp(zc, -3.2, 3.2) : [-2.8, 0, 2.8][Math.floor(Math.random() * 3)];
+    else SO.diveZ = Math.random() < (game.drill && game.drill.snow ? 0.62 : 0.38 * dk(k).gk) ? clamp(zc, -3.2, 3.2) : [-2.8, 0, 2.8][Math.floor(Math.random() * 3)];
     SO.phase = 'flight'; SO.t = 0;
     return;
   }
@@ -1482,6 +1482,9 @@ function syncGfx(dt) {
     const pt = ball.owner === p && game.state === 'play' ? h.passTo : null;
     h.tgt.visible = !!pt; if (pt) h.tgt.position.set(pt.x, 0.035, pt.z);
   }
+  if (game.drill && game.drill.type === 'slalom' && SLALOM[game.drill.gate]) {   // urmatoarea poarta de slalom
+    const g = SLALOM[game.drill.gate], mk = MARKERS[1]; mk.ring.position.set(g.x, 0.04, g.z); mk.sprite.position.set(g.x, 2.2, g.z); mk.setText('POARTA ' + (game.drill.gate + 1));
+  }
   if (game.drill && game.drill.type === 'pass' && game.drill.target && game.drill.phase !== 'done') {   // colegul caruia trebuie sa-i dai pasa
     const q = game.drill.target, mk = MARKERS[1];
     mk.ring.position.set(q.x, 0.04, q.z); mk.sprite.position.set(q.x, 3.1, q.z); mk.setText('PASĂ AICI');
@@ -1557,6 +1560,7 @@ function openTrain(result) {
 }
 function drillCleanup() {
   MARKERS[1].setVisible(false); MARKERS[1].ring.scale.setScalar(1);
+  iceTargets.forEach((t) => { t.visible = false; }); cones.forEach((c) => { c.visible = false; }); sprintLines[1].position.x = 30;
   if (!game.drill && !sprintLines[0].visible) return;
   game.drill = null; game.fkAim = null; game.penView = null; fkDots.visible = false;
   sprintLines.forEach((m) => { m.visible = false; });
@@ -1590,18 +1594,19 @@ function sprintReady() {
   showMsg('🏃 Sprint ' + (d.n + 1) + ' din ' + d.runs + '\nȚine ' + (isTouch ? 'joystick-ul spre dreapta + SPRINT' : 'D + SHIFT') + ' până la linia roșie!', 2.6);
 }
 // lovituri libere: 5 incercari cu zid si portar, cu tintirea cu linie curba
-function startFkDrill() {
+function startFkDrill(mode) {
   const opp = 1 - myTeam;
   const taker = squad[myTeam].filter((q) => !q.isGK).sort((a, b) => fkSkill(b.d) - fkSkill(a.d))[0];
   drillSetup([taker, gkOf(opp), ...squad[opp].filter((q) => !q.isGK).slice(1, 5)]);
-  game.drill = { type: 'fk', n: 0, total: 5, score: 0, phase: 'aim', t: 0, taker };
+  game.drill = { type: 'fk', n: 0, total: 5, score: 0, phase: 'aim', t: 0, taker, ice: mode === 'ice' };
+  if (mode === 'ice') { const side = -squad[opp][0].sign; iceTargets.forEach((t) => { t.position.x = side * (HALF_L + 0.05); t.visible = true; }); }   // tintele de gheata
   nextDrillShot();
 }
 // penalty-uri: 5 penalty-uri contra portarului, cu camera din spate
-function startPenDrill() {
+function startPenDrill(mode) {
   const opp = 1 - myTeam;
   drillSetup([...squad[myTeam].filter((q) => !q.isGK).sort((a, b) => b.d.sho - a.d.sho).slice(0, 5), gkOf(opp)]);
-  game.drill = { type: 'pen', n: 0, total: 5, score: 0, phase: 'aim', t: 0 };
+  game.drill = { type: 'pen', n: 0, total: 5, score: 0, phase: 'aim', t: 0, snow: mode === 'snow' };
   startShootout();
 }
 // pase: 4 colegi pe teren, unul e marcat "PASA AICI"; 10 pase corecte cat mai repede
@@ -1673,6 +1678,7 @@ function nextDrillShot() {
 function drillWatch(dt) {                                 // in timpul jocului: a intrat mingea? a aparat portarul?
   const d = game.drill;
   if (d.type === 'pass') return passWatch(dt);
+  if (d.type === 'slalom') return slalomWatch(dt);
   if (d.type !== 'fk') return;
   if (d.phase === 'aim' && !game.fkAim && !ball.freeKick) { d.phase = 'shot'; d.t = 0; }
   if (d.phase !== 'shot') return;
@@ -1682,9 +1688,11 @@ function drillWatch(dt) {                                 // in timpul jocului: 
 }
 function drillOutcome(scored, text) {
   const d = game.drill; if (!d || d.phase === 'wait') return;
+  if (scored && d.ice && !isIceTarget()) { scored = false; text = 'Gol, dar nu în țintă 🎯'; }   // la Tinte de gheata conteaza doar colturile
+  else if (scored && d.ice) text = '🎯 Țintă de gheață!';
   if (scored) { d.score++; sfx.goal(); goalFx(Math.sign(ball.x) || 1, ball.z, ball.y, Math.hypot(ball.vx, ball.vz), TEAMS[myTeam].color); } else sfx.ooh();
   d.n++; d.phase = 'wait'; d.t = 0; game.state = 'train'; ball.owner = null; ball.freeKick = null; game.fkAim = null; fkDots.visible = false;
-  showMsg((scored ? 'GOOOL! 🎉' : text || 'Ratat!') + '\n' + d.score + ' din ' + d.n, 1.8);
+  showMsg((scored ? (text || 'GOOOL! 🎉') : text || 'Ratat!') + '\n' + d.score + ' din ' + d.n, 1.8);
 }
 function drillStep(dt) {
   const d = game.drill; if (!d) return;
@@ -1708,18 +1716,22 @@ function drillStep(dt) {
     if (d.phase === 'done' && d.t > 2.6) { d.n++; if (d.n >= d.runs) endDrill(); else sprintReady(); }
     return;
   }
-  if (d.type === 'pass') { idleStep(dt); if (d.t > 2.8) endDrill(); return; }   // dupa ultimele pase
+  if (d.type === 'pass' || d.type === 'slalom') { idleStep(dt); if (d.t > 2.8) endDrill(); return; }   // dupa ultimele pase / slalom
   idleStep(dt);                                           // intre incercari: mingea se opreste
   if (d.phase === 'wait' && d.t > 2) { if (d.n >= d.total) endDrill(); else nextDrillShot(); }
 }
 function endDrill() {
   const d = game.drill;
   let res;
+  if (d.type === 'slalom') { const ok = d.final <= 30; openTrain(); $('trainPanel').classList.add('hidden'); openWinter(); toast(d.final < 99 ? '⛄ Slalom: ' + d.final.toFixed(1) + ' secunde' + completeWinter('slalom', ok).replace(/\n/g, ' ') : '⛄ Slalom neterminat', 5); renderWinter(); return; }
+  if (d.ice || d.snow) { const r = d.ice ? '🎯 Ținte de gheață: ' + d.score + ' din 5' + completeWinter('ice', d.score >= 2) : '🥅 Penalty pe zăpadă: ' + d.score + ' din 5' + completeWinter('snowpen', d.score >= 3); openTrain(); $('trainPanel').classList.add('hidden'); openWinter(); toast(r.replace(/\n/g, ' '), 5); renderWinter(); return; }
   if (d.type === 'sprint') res = '🏃 Sprint: cel mai bun timp ' + (d.best ? d.best.toFixed(2) + ' s' : '–') + completeChallenge('sprint', d.best && d.best <= 7.6);
   else if (d.type === 'pass') res = (d.done ? '👟 Pase: 10 pase în ' + d.final.toFixed(1) + ' secunde' + (d.rec ? ' · 🏆 Record nou!' : '') : '👟 Pase: ' + d.score + ' pase corecte') + completeChallenge('pass', d.score >= 6);
   else {
     const key = d.type; if (TRAIN_BEST[key] == null || d.score > TRAIN_BEST[key]) { TRAIN_BEST[key] = d.score; saveBest(); }
-    res = (d.type === 'fk' ? '🎯 Lovituri libere: ' : '⚽ Penalty-uri: ') + d.score + ' goluri din ' + d.total + completeChallenge(d.type, d.type === 'fk' ? d.score >= 2 : d.score >= 3);
+    if (d.ice) res = '🎯 Ținte de gheață: ' + d.score + ' ținte din ' + d.total + completeWinter('ice', d.score >= 2);
+    else if (d.snow) res = '🥅 Penalty pe zăpadă: ' + d.score + ' goluri din ' + d.total + completeWinter('snowpen', d.score >= 3);
+    else res = (d.type === 'fk' ? '🎯 Lovituri libere: ' : '⚽ Penalty-uri: ') + d.score + ' goluri din ' + d.total + completeChallenge(d.type, d.type === 'fk' ? d.score >= 2 : d.score >= 3);
   }
   openTrain(res);
 }
@@ -1912,7 +1924,7 @@ const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 function cardHTML(d, role, big) {
   const o = cardOvr(d, role), skin = hex(SKIN[d.t] ?? SKIN[0]), hair = d.s === 'bald' ? 'transparent' : hex(d.h ?? 0x18120e);
   const stats = big ? `<div class="c-stats"><span><b>${d.spd}</b>VIT</span><span><b>${d.dri}</b>DRI</span><span><b>${d.sho}</b>ȘUT</span><span><b>${d.def}</b>${role === 'G' ? 'REF' : 'DEF'}</span><span><b>${d.pas}</b>PAS</span><span><b>${Math.round((d.spd + d.def) / 2)}</b>FIZ</span></div>` : '';
-  return `<div class="card ${cardTier(o)}">${d.lvl ? `<span class="c-lvl">⬆${d.lvl}</span>` : ''}<span class="c-ovr">${o}</span><span class="c-pos">${POS_RO[role]}</span><span class="c-av" style="background:${skin}"><i style="background:${hair}"></i></span>${stats}<span class="c-name">${d.name}</span></div>`;
+  return `<div class="card ${d.winter ? 'winter' : cardTier(o)}">${d.lvl ? `<span class="c-lvl">⬆${d.lvl}</span>` : ''}<span class="c-ovr">${o}</span><span class="c-pos">${POS_RO[role]}</span><span class="c-av" style="background:${skin}"><i style="background:${hair}"></i></span>${stats}<span class="c-name">${d.name}</span></div>`;
 }
 function renderHome() {
   const team = squad[myTeam], pitch = $('hmPitch'); let sum = 0;
@@ -1926,6 +1938,7 @@ function renderHome() {
 function showHome() {
   game.state = 'menu'; $('menu').classList.add('hidden'); $('hmCard').classList.add('hidden');
   renderHome(); updateGems(); $('home').classList.remove('hidden');
+  $('hmSeason').classList.toggle('hidden', SEASON !== 'winter'); $('hmSeasonSub').textContent = SEASON_END + ' · ❄️ ' + prog.snow + ' · ▶';
 }
 function showCardBig(i) {                                 // cardul mare, cu nivel si butonul de imbunatatire
   const p = squad[myTeam][i], d = p.d, lv = d.lvl || 0, max = lv >= UPG_COST.length;
@@ -2067,6 +2080,7 @@ function applyUpgrades(team) {                            // pune nivelurile sal
   for (const d of [...team.players, ...team.bench]) {
     const lv = prog.upg[upgKey(team.id, d)] || 0; d.lvl = lv;
     if (lv) for (const s of ['spd', 'sho', 'pas', 'dri', 'def']) d[s] = Math.min(99, d[s] + lv * UPG_STEP);
+    if (prog.winterCard && prog.winterCard.club === team.id && prog.winterCard.name === d.name) { d.winter = true; for (const s of ['spd', 'sho', 'pas', 'dri', 'def']) d[s] = Math.min(99, d[s] + 4); }
   }
   return team;
 }
@@ -2140,6 +2154,98 @@ function poNext() {                                       // 1) steagul tarii  2
 }
 $('packOpen').addEventListener('click', () => poNext());
 
+// ---------- sezoane lunare: in decembrie "Sezonul de iarna" (ninge, minge portocalie, 3 jocuri, fulgi ❄️, premii) ----------
+const SEASON = (new Date().getMonth() === 11 || new URLSearchParams(location.search).get('season') === 'winter') ? 'winter' : null;
+const SEASON_END = 'până pe 31 decembrie';
+prog.snow = prog.snow || 0; prog.snowGot = prog.snowGot || [];
+const SNOW_REWARD = 60, SNOW_PER_DAY = 2;
+const WINTER_GAMES = {
+  ice: { ic: '🎯', name: 'Ținte de gheață', goal: 'nimerește 2 ținte din 5 lovituri libere' },
+  slalom: { ic: '⛄', name: 'Slalom', goal: 'treci printre conuri în sub 30 de secunde' },
+  snowpen: { ic: '🥅', name: 'Penalty pe zăpadă', goal: '3 goluri din 5, portar mai bun' },
+};
+const WINTER_PRIZES = [
+  { at: 250, name: '1500 💎', give: () => addGems(1500, 'premiu de iarnă') },
+  { at: 500, name: 'Card de iarnă', give: () => giveWinterCard() },
+  { at: 800, name: 'Pachet de iarnă', give: () => giveWinterPack() },
+];
+function snowDayLeft(k) { if (!prog.snowDay || prog.snowDay.date !== today()) prog.snowDay = { date: today() }; return SNOW_PER_DAY - (prog.snowDay[k] || 0); }
+function completeWinter(key, ok) {
+  if (!ok) return '\n❌ Ținta: ' + WINTER_GAMES[key].goal;
+  if (snowDayLeft(key) <= 0) return '\n✅ Reușit! (fulgii de azi pentru acest joc i-ai luat deja)';
+  prog.snowDay[key] = (prog.snowDay[key] || 0) + 1; prog.snow += SNOW_REWARD; saveProg();
+  setTimeout(() => toast('❄️ +' + SNOW_REWARD + ' fulgi de zăpadă!', 3), 900);
+  return '\n✅ Reușit! +' + SNOW_REWARD + ' ❄️';
+}
+function giveWinterCard() {                               // cel mai bun jucator al echipei tale primeste cardul de iarna (+4 la tot, pentru totdeauna)
+  let bi = 0, best = 0; TEAMS[0].players.forEach((d, i) => { const o = cardOvr(d, FORMATION[i].role); if (o > best) { best = o; bi = i; } });
+  const d = TEAMS[0].players[bi]; prog.winterCard = { club: TEAMS[0].id, name: d.name }; saveProg();
+  applyClubs(clubIds); toast('❄️ ' + d.name + ' a primit Cardul de iarnă! +4 la toate', 4); sfx.goal();
+}
+function giveWinterPack() {
+  const pool = COUNTRIES.flatMap((c) => lockedIn(c).map((k) => ({ c, k })));
+  if (!pool.length) return addGems(4000, 'pachet de iarnă (aveai toate echipele)');
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  prog.packs.push(pick.k.id); saveProg(); openPackAnim(pick.c, pick.k);
+}
+function openWinter() { renderWinter(); $('winterPanel').classList.remove('hidden'); }
+function renderWinter() {
+  $('wpSnow').textContent = '❄️ ' + prog.snow + ' fulgi'; $('wpEnd').textContent = '⏳ ' + SEASON_END;
+  $('wpGames').innerHTML = Object.entries(WINTER_GAMES).map(([k, g]) => `<div class="wp-game" data-g="${k}"><span class="ic">${g.ic}</span><b>${g.name}</b><small>${g.goal}</small><span class="rw">+${SNOW_REWARD} ❄️ · azi ${SNOW_PER_DAY - snowDayLeft(k)}/${SNOW_PER_DAY}</span></div>`).join('');
+  $('wpTrack').innerHTML = WINTER_PRIZES.map((p, i) => {
+    const got = prog.snowGot.includes(i), ready = !got && prog.snow >= p.at, pc = Math.min(100, prog.snow / p.at * 100);
+    return `<div class="wp-ms${got ? ' got' : ''}${ready ? ' ready' : ''}"><b>${p.at} ❄️ → ${p.name}</b><div class="bar"><i style="width:${pc}%"></i></div>${got ? '✅ Primit' : ready ? `<span class="claim" data-p="${i}">🎁 Ia premiul</span>` : 'mai ai ' + (p.at - prog.snow) + ' ❄️'}</div>`;
+  }).join('');
+}
+$('winterPanel').addEventListener('click', (e) => {
+  const c = e.target.closest('.claim');
+  if (c) { const i = +c.dataset.p; if (!prog.snowGot.includes(i) && prog.snow >= WINTER_PRIZES[i].at) { prog.snowGot.push(i); saveProg(); WINTER_PRIZES[i].give(); renderWinter(); } return; }
+  const g = e.target.closest('.wp-game'); if (!g) return;
+  initAudio(); goFullscreen(); $('winterPanel').classList.add('hidden');
+  if (g.dataset.g === 'ice') startFkDrill('ice'); else if (g.dataset.g === 'snowpen') startPenDrill('snow'); else startSlalom();
+});
+$('wpBack').addEventListener('click', () => { $('winterPanel').classList.add('hidden'); showHome(); });
+$('hmSeason').addEventListener('click', openWinter);
+// tintele de gheata din coltul portii si conurile de slalom
+const iceTargets = [], cones = [];
+{
+  const m = new THREE.MeshBasicMaterial({ color: 0x9be3ff, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false });
+  for (const zs of [-1, 1]) for (const ys of [0, 1]) { const t = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.0), m); t.rotation.y = Math.PI / 2; t.position.set(0, ys ? GOAL_H - 0.55 : 0.55, zs * (GOAL_W - 0.7)); t.visible = false; scene.add(t); iceTargets.push(t); }
+  const cm = new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.6 }), cg = new THREE.ConeGeometry(0.28, 0.75, 14);
+  for (let i = 0; i < 12; i++) { const c = new THREE.Mesh(cg, cm); c.position.y = 0.37; c.castShadow = true; c.visible = false; scene.add(c); cones.push(c); }
+}
+const isIceTarget = () => Math.abs(ball.z) > GOAL_W - 1.4 || ball.y > GOAL_H - 1.05;
+// slalom: 6 porti cu conuri in zig-zag, apoi linia de sosire
+const SLALOM = [0, 1, 2, 3, 4, 5].map((i) => ({ x: -24 + i * 9.6, z: i % 2 ? 7 : -7 }));
+function startSlalom() {
+  const p = squad[myTeam].filter((q) => !q.isGK).sort((a, b) => b.d.dri - a.d.dri)[0];
+  drillSetup([p]);
+  game.drill = { type: 'slalom', gate: 0, phase: 'run', t: 0, p, lost: 0 };
+  SLALOM.forEach((g, i) => { cones[i * 2].position.set(g.x, 0.37, g.z - 1.9); cones[i * 2 + 1].position.set(g.x, 0.37, g.z + 1.9); });
+  cones.forEach((c) => { c.visible = true; }); sprintLines[1].position.x = 34; sprintLines[1].visible = true;
+  p.x = -34; p.z = 0; p.fx = 1; p.fz = 0; ball.x = p.x + 0.6; ball.z = 0; ball.y = BALL_R; ball.vx = ball.vy = ball.vz = 0;
+  setOwner(p); ball.protectT = 0;
+  game.state = 'play'; game.freeze = 1.5; MARKERS[1].setVisible(true);
+  showMsg('⛄ Slalom\nTreci cu mingea prin fiecare poartă, apoi la linia roșie!', 2.5);
+}
+function slalomWatch(dt) {
+  const d = game.drill; if (d.phase !== 'run') return;
+  d.t += dt;
+  const p = d.p, g = SLALOM[d.gate];
+  if (ball.owner === p) d.lost = 0; else { d.lost += dt; if (d.lost > 1.5) slalomReset('Mingea ți-a scăpat! +2 secunde'); }
+  if (g && ball.owner === p && Math.hypot(ball.x - g.x, ball.z - g.z) < 1.9) { d.gate++; sfx.kick(0.2); toast('✔ Poarta ' + d.gate + ' / ' + SLALOM.length, 0.9); }
+  if (!g && ball.owner === p && ball.x > 34) {
+    d.final = d.t; d.phase = 'done'; d.t = 0; game.state = 'train'; MARKERS[1].setVisible(false);
+    showMsg('⛄ Gata în ' + d.final.toFixed(1) + ' secunde!', 2.4); sfx.whistle();
+  } else if (d.t > 50) { d.final = 99; d.phase = 'done'; d.t = 0; game.state = 'train'; showMsg('Timpul a expirat!', 2); }
+}
+function slalomReset(text) {
+  const d = game.drill, p = d.p; d.t += 2; d.lost = 0;
+  ball.vx = ball.vy = ball.vz = 0; ball.offside = ball.throwIn = ball.cornerK = ball.freeKick = null;
+  p.x = clamp(p.x, -HALF_L + 3, HALF_L - 3); p.z = clamp(p.z, -HALF_W + 3, HALF_W - 3); setOwner(p);
+  toast(text, 1.5);
+}
+
 // ---------- echipele reale: alegi tara, apoi clubul (al tau si al calculatorului) ----------
 let clubIds = ['rma', 'fcb'];
 try { const s = JSON.parse(localStorage.getItem('fotbal_clubs') || 'null'); if (Array.isArray(s) && findClub(s[0]) && findClub(s[1])) clubIds = s; } catch (_) {}
@@ -2190,6 +2296,7 @@ $('hmPick').addEventListener('click', openPick);
 $('hmMatch').addEventListener('click', openPick);
 homeReady = true;
 updateGems();
+if (SEASON === 'winter') { world.setWinter(true); ballGfx.mesh.material.color.set(0xff8a2a); }   // iarna: ninge, minge portocalie
 if (!isUnlocked(clubIds[0])) clubIds[0] = findClub(clubIds[0]).country.clubs[0].id;
 if (clubIds[0] === clubIds[1]) clubIds[1] = clubIds[0] === 'fcb' ? 'rma' : 'fcb';
 applyClubs(clubIds);
@@ -2297,6 +2404,28 @@ function frame(now) {
 requestAnimationFrame(frame);
 window.__game = { game, ball, players, tick, log, humans, stats, keys, pressed, released };
 if (new URLSearchParams(location.search).has('goalcard')) { showGoalCard(squad[0][8]); clearTimeout(goalCardT); }   // test: poza cu cardul de gol (ramane pe ecran)
+if (new URLSearchParams(location.search).has('wintershot')) { showHome(); openWinter(); }
+if (new URLSearchParams(location.search).has('wintertest')) {  // test: sezonul de iarna (slalom, penalty pe zapada, premii)
+  const res = [], dt = 1 / 60, T = (n) => { for (let i = 0; i < n; i++) tick(dt, 0); }, vis = (id) => !$(id).classList.contains('hidden');
+  try {
+    const saved = JSON.stringify(prog); prog = Object.assign(JSON.parse(saved), { snow: 0, snowGot: [], snowDay: null, winterCard: null });
+    res.push('sezon=' + SEASON + ' banner=' + (showHome(), vis('hmSeason')));
+    openWinter(); res.push('jocuri=' + $('wpGames').children.length + ' premii=' + $('wpTrack').children.length);
+    $('wpGames').querySelector('[data-g="slalom"]').click(); T(100);
+    const d = game.drill; for (const g of SLALOM) { d.p.x = g.x - 0.6; d.p.z = g.z; setOwner(d.p); T(2); }
+    d.p.x = 35; d.p.z = 0; setOwner(d.p); T(5);
+    res.push('slalom: porti=' + d.gate + ' faza=' + d.phase + ' timp=' + (d.final || 0).toFixed(1));
+    T(200); res.push('dupa slalom: panou iarna=' + vis('winterPanel') + ' fulgi=' + prog.snow);
+    $('winterPanel').classList.add('hidden'); startPenDrill('snow'); for (let k = 0; k < 5; k++) { T(100); LOCAL.pressed.add('KeyG'); LOCAL.keys.add('KeyG'); T(20); LOCAL.keys.delete('KeyG'); LOCAL.released.add('KeyG'); T(260); }
+    res.push('penalty zapada: fulgi=' + prog.snow + ' panou=' + vis('winterPanel'));
+    prog.snow = 800; const g0 = prog.gems; renderWinter();
+    for (let i = 0; i < 3; i++) { const b = $('wpTrack').querySelector('.claim'); if (b) b.click(); }
+    res.push('premii: gemuri +' + (prog.gems - g0) + ' card=' + (prog.winterCard && prog.winterCard.name) + ' pachet=' + vis('packOpen') + ' primite=' + prog.snowGot.length);
+    $('packOpen').click(); $('packOpen').click(); $('packOpen').click();
+    if (!new URLSearchParams(location.search).has('keep')) { prog = JSON.parse(saved); saveProg(); applyClubs(clubIds); }
+  } catch (e) { res.push('ERR ' + e.stack); }
+  const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = res.join(' | '); document.body.append(pre);
+}
 if (new URLSearchParams(location.search).has('upgtest')) {     // test: biluțe castigate si 6 imbunatatiri
   const res = [];
   try {
