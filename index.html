@@ -138,6 +138,10 @@
   .sp-item .fl { font-size: 46px; display: block; } .sp-item b { display: block; font-size: 18px; margin: 6px 0 2px; } .sp-item small { display: block; opacity: .85; }
   .sp-item .pr { display: inline-block; margin-top: 10px; font-weight: 900; color: #0b1420; background: #8fe9ff; border-radius: 10px; padding: 5px 12px; }
   .sp-gold { background: linear-gradient(160deg, #f3cf55, #9a6410); border-color: #ffe9a8; color: #241500; } .sp-blue { background: linear-gradient(160deg, #3a7bd5, #12305f); border-color: #9fd0ff; }
+  .cl-index { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; font-size: 12px; margin: 2px 0 8px; } .cl-index.hidden { display: none; }
+  .cl-index span { padding: 3px 8px; border-radius: 10px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2); } .cl-index span.g { border-color: #ffd34d; color: #ffd34d; }
+  .cl-item .price { color: #7dffb0; font-weight: 800; font-size: 12px !important; opacity: 1 !important; } .cl-item.ask { border-color: #ff5a36; background: rgba(255,90,54,.2); } .cl-item.ask .price { color: #ffb4a0; }
+  .sp-sell { border-color: #4cd964 !important; background: linear-gradient(160deg, #35a85b, #145a2c) !important; }
   .cl-grid { flex: 1; overflow-y: auto; touch-action: pan-y; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; align-content: start; padding: 4px; }
   .cl-item { cursor: pointer; text-align: center; padding: 6px; border-radius: 12px; background: rgba(255,255,255,.06); border: 2px solid transparent; min-width: 0; }
   .cl-item:active { border-color: #ffd34d; } .cl-item small { display: block; font-size: 10px; opacity: .75; margin-top: 4px; } .cl-item > b { display: block; margin-top: 20px; }
@@ -372,7 +376,7 @@
   <div class="box">
     <h1>⚙️ Setări</h1>
     <div class="opts"><div class="opt" id="setBack">◀ Înapoi la echipă</div></div>
-    <p class="sub">Albaștrii vs. Roșiii · 90 de minute · prelungiri · penalty-uri · <b style="color:#ffd84a">versiunea 52</b></p>
+    <p class="sub">Albaștrii vs. Roșiii · 90 de minute · prelungiri · penalty-uri · <b style="color:#ffd84a">versiunea 53</b></p>
     <div class="opts menu-opts">
       <div class="opt" data-mode="1"><kbd class="keysOnly">1</kbd> <span class="keysOnly">Un jucător (contra calculatorului)</span><span class="touchOnly">▶ Joacă</span></div>
       <div class="opt keysOnly" data-mode="2"><kbd>2</kbd> Doi jucători</div>
@@ -450,12 +454,14 @@
   <div class="sp-grid">
     <div class="sp-item sp-gold" id="spPlayer"><span class="fl">🃏</span><b>Pachet de jucători</b><small id="spRange">un jucător adevărat, nota 80–95</small><span class="pr">5.000 💎</span></div>
     <div class="sp-item" id="spTeams"><span class="fl">🎁</span><b>Pachete de echipe</b><small>deblochează o echipă nouă</small><span class="pr">de la 4.000 💎</span></div>
+    <div class="sp-item sp-sell" id="spSell"><span class="fl">💰</span><b>Vinde jucători</b><small>pe cei de care nu ai nevoie</small><span class="pr">vezi prețurile</span></div>
     <div class="sp-item sp-blue" id="spColl"><span class="fl">🗂</span><b>Colecția mea</b><small id="spCount"></small><span class="pr">vezi cardurile</span></div>
   </div>
   <p class="pk-prog">🎁 În fiecare lună primești 10.000 💎 gratis · după fiecare meci câștigat primești un pachet de antrenament (tineri 50–70) pentru 🏋 Training.</p>
 </div>
 <div id="collPanel" class="hidden">
   <div class="pk-top"><b class="pk-title" id="clTitle"></b><div class="hm-btn pk-done" id="clBack">◀ Înapoi</div></div>
+  <div class="cl-index hidden" id="clIndex"></div>
   <div class="cl-grid" id="clGrid"></div>
 </div>
 <div id="giftModal" class="hidden"><div class="gm-box"><div class="gm-ic">🎁</div><h2>CADOU LUNAR</h2><div class="gm-amt">GRATIS · 10.000 💎</div><div class="up-btn" id="giftOk">Ia-le!</div></div></div>
