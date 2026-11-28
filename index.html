@@ -341,6 +341,9 @@
   .coins { font-weight: 900; color: #ffd34d; } .hm-coins { color: #ffd34d !important; border-color: rgba(255,211,77,.5) !important; background: rgba(255,211,77,.12) !important; }
   .sp-sec { margin: 4px 0 -4px; font-weight: 900; font-size: 15px; color: #ffd34d; text-align: left; }
   .hm-myteam { font-size: 12px !important; border-color: #ffd34d !important; color: #ffd34d; }
+  .sp-goldpk { background: linear-gradient(160deg, #fff3b0, #ffcf3a 40%, #a86b00) !important; border-color: #fff6c8 !important; color: #3a2600; box-shadow: 0 0 22px rgba(255,207,58,.8) !important; } .sp-goldpk small { color: #4a3300; }
+  .card .c-lvl.dl1, .card .c-lvl.dl2 { background: linear-gradient(135deg, #e8a36a, #8a4b1c); box-shadow: 0 0 6px #e8a36a; } .card .c-lvl.dl3, .card .c-lvl.dl4 { background: linear-gradient(135deg, #ffffff, #8fa3b8); color: #1a2633; box-shadow: 0 0 7px #dfe8f2; }
+  .card .c-lvl.dl5 { background: linear-gradient(135deg, #fff3b0, #e0a800); color: #3a2600; box-shadow: 0 0 9px #ffcf3a; } .card .c-lvl.dl6 { background: linear-gradient(135deg, #7df9ff, #b26bff, #ff6bd5); box-shadow: 0 0 12px #b26bff, 0 0 4px #fff; }
   .sp-rot { background: linear-gradient(160deg, #ff5a36, #7a0f3d) !important; border-color: #ffb199 !important; animation: hmPulse 2s ease-in-out infinite; } .sp-rot small { color: #ffe0d6; font-weight: 700; }
   .sp-coin { background: linear-gradient(160deg, #c99a1e, #5a3c00) !important; border-color: #ffd34d !important; }
   #shopPanel { overflow-y: auto; touch-action: pan-y; }  #trainPanel { position: fixed; inset: 0; background: rgba(6,12,20,.9); z-index: 47; display: flex; align-items: center; justify-content: center; text-align: center; overflow-y: auto; touch-action: pan-y; }
@@ -388,7 +391,7 @@
   <div class="box">
     <h1>⚙️ Setări</h1>
     <div class="opts"><div class="opt" id="setBack">◀ Înapoi la echipă</div></div>
-    <p class="sub">Albaștrii vs. Roșiii · 90 de minute · prelungiri · penalty-uri · <b style="color:#ffd84a">versiunea 57</b></p>
+    <p class="sub">Albaștrii vs. Roșiii · 90 de minute · prelungiri · penalty-uri · <b style="color:#ffd84a">versiunea 58</b></p>
     <div class="opts menu-opts">
       <div class="opt" data-mode="1"><kbd class="keysOnly">1</kbd> <span class="keysOnly">Un jucător (contra calculatorului)</span><span class="touchOnly">▶ Joacă</span></div>
       <div class="opt keysOnly" data-mode="2"><kbd>2</kbd> Doi jucători</div>
@@ -471,6 +474,7 @@
   <div class="pk-top"><b class="pk-title">🛒 Shop</b><span class="gems pp-gems"></span><span class="coins"></span><div class="hm-btn pk-done" id="spBack">◀ Înapoi</div></div>
   <div class="sp-grid">
     <div class="sp-item sp-rot" id="spRot"><span class="fl">🔥</span><b id="spRotT"></b><small class="rot-left"></small><span class="pr">6.000 💎</span></div>
+    <div class="sp-item sp-goldpk" id="spGoldPk"><span class="fl">🌟</span><b>Pachet auriu</b><small>sigur un jucător auriu (93+)</small><span class="pr">20.000 💎</span></div>
     <div class="sp-item sp-gold" id="spPlayer"><span class="fl">🃏</span><b>Pachet de jucători</b><small id="spRange">un jucător adevărat, nota 80–95</small><span class="pr">5.000 💎</span></div>
     <div class="sp-item" id="spTeams"><span class="fl">🎁</span><b>Pachete de echipe</b><small>deblochează o echipă nouă</small><span class="pr">de la 4.000 💎</span></div>
     <div class="sp-item sp-sell" id="spSell"><span class="fl">💰</span><b>Vinde jucători</b><small>pe cei de care nu ai nevoie</small><span class="pr">vezi prețurile</span></div>
@@ -481,9 +485,8 @@
     <div class="sp-item sp-coin sp-rot" id="csRot"><span class="fl">🔥</span><b id="csRotT"></b><small class="rot-left"></small><span class="pr">18.000 🪙</span></div>
     <div class="sp-item sp-coin" id="csPlayer"><span class="fl">🃏</span><b>Pachet de jucători</b><small>nota 80–95</small><span class="pr">15.000 🪙</span></div>
     <div class="sp-item sp-coin" id="csChamp"><span class="fl">🏆</span><b>Pachet Campion</b><small>Mascherano, Puyol, Pirlo, Kaká...</small><span class="pr">60.000 🪙</span></div>
-    <div class="sp-item sp-coin" id="csGems"><span class="fl">💎</span><b>1.000 gemuri</b><small>schimbă banii pe gemuri</small><span class="pr">12.000 🪙</span></div>
-    <div class="sp-item sp-coin" id="csAcad"><span class="fl">🏋</span><b>3 tineri</b><small>pentru Training</small><span class="pr">2.500 🪙</span></div>
-  </div>  <p class="pk-prog">🎁 În fiecare lună primești 10.000 💎 gratis · după fiecare meci câștigat primești un pachet de antrenament (tineri 50–70) pentru 🏋 Training.</p>
+    <div class="sp-item sp-coin" id="csAcad"><span class="fl">🏋</span><b>5 jucători de antrenament</b><small>pentru Training</small><span class="pr">2.500 🪙</span></div>
+  </div>  <p class="pk-prog">🎁 În fiecare lună primești 10.000 💎 gratis · după fiecare meci câștigat primești 3 jucători de antrenament pentru 🏋 Training · banii 🪙 nu se schimbă pe gemuri.</p>
 </div>
 <div id="collPanel" class="hidden">
   <div class="pk-top"><b class="pk-title" id="clTitle"></b><div class="hm-btn pk-done" id="clBack">◀ Înapoi</div></div>

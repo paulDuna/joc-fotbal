@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 57;
+const BUILD = 58;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -1273,7 +1273,7 @@ function endMatch() {
   let prize = '';
   if (game.mode === 1 && !net.role && humans.length && humans[0].team === 0) {   // victorie contra calculatorului: o numaram pentru deblocari
     const won = pens ? pens[0] > pens[1] : a > b;
-    if (won) { const ac = giveAcademyPack(); prize += '\n🎁 Pachet de antrenament: ' + ac.fod.name + ' (' + ac.ovr + ') · folosește-l la 🏋 Training'; }
+    if (won) { addYouth(3); prize += '\n🏋 +3 jucători de antrenament (pentru Training)'; }
     if (won && game.diff >= 1) { prize += addOrbs(ORB_WIN[game.diff], 'match', 'victorie vs AI') ? '\n🔵 +' + ORB_WIN[game.diff] + ' biluțe' : ''; prize += recordWin(); prog.session.win = true; prog.session.hard = prog.session.hard || game.diff === 2; checkSession(); }
     else if (won) prize += '\n(Pe Ușor victoriile nu se numără la deblocări — joacă pe Normal)';
   }
@@ -2065,7 +2065,7 @@ function portrait(d) {
 function cardHTML(d, role, big) {
   const o = cardOvr(d, role), skin = hex(SKIN[d.t] ?? SKIN[0]), hair = d.s === 'bald' ? 'transparent' : hex(d.h ?? 0x18120e);
   const stats = big ? `<div class="c-stats"><span><b>${d.spd}</b>VIT</span><span><b>${d.dri}</b>DRI</span><span><b>${d.sho}</b>ȘUT</span><span><b>${d.def}</b>${role === 'G' ? 'REF' : 'DEF'}</span><span><b>${d.pas}</b>PAS</span><span><b>${Math.round((d.spd + d.def) / 2)}</b>FIZ</span></div>` : '';
-  return `<div class="card ${d.winter ? 'sc-' + d.winter : cardTier(o)}">${d.lvl ? `<span class="c-lvl">⬆${d.lvl}</span>` : ''}${d.train ? `<span class="c-tr">🏋${d.train}</span>` : ''}<span class="c-ovr">${o}</span><span class="c-pos">${POS_RO[role]}</span>${(() => { const ph = portrait(d); return ph ? `<span class="c-av ph" style="background-image:url(${ph})"></span>` : `<span class="c-av" style="background:${skin}"><i style="background:${hair}"></i></span>`; })()}${stats}<span class="c-name">${d.name}</span></div>`;
+  return `<div class="card ${d.winter ? 'sc-' + d.winter : cardTier(o)}">${d.lvl ? `<span class="c-lvl dl${d.lvl}">◆${d.lvl}</span>` : ''}${d.train ? `<span class="c-tr">🏋${d.train}</span>` : ''}<span class="c-ovr">${o}</span><span class="c-pos">${POS_RO[role]}</span>${(() => { const ph = portrait(d); return ph ? `<span class="c-av ph" style="background-image:url(${ph})"></span>` : `<span class="c-av" style="background:${skin}"><i style="background:${hair}"></i></span>`; })()}${stats}<span class="c-name">${d.name}</span></div>`;
 }
 function renderHome() {
   const team = squad[myTeam], pitch = $('hmPitch'); let sum = 0;
@@ -2091,7 +2091,7 @@ function showCardBig(i) {                                 // cardul mare, cu niv
   $('hmCard').innerHTML = `<div class="up-wrap">${cardHTML(d, p.role, true)}<div class="up-side"><b>${d.name}</b><div class="up-pips">${pips}</div><span>Nivel ${lv} / ${UPG_COST.length}</span>
     ${max ? '<div class="up-max">⭐ Nivel maxim</div>' : `<div class="up-btn" data-i="${i}">⬆ Îmbunătățește<br><small><i class="orb"></i> ${UPG_COST[lv]} · ai ${prog.orbs}</small></div>`}
     <small class="up-hint">Fiecare nivel: +${UPG_STEP} la toate statisticile</small>
-    <div class="up-row"><div class="up-btn2 tr-btn" data-i="${i}">🏋 Training ${d.train || 0}/${TRAIN_MAX}<br><small>tineri: ${prog.coll.filter((c) => c.academy).length}</small></div><div class="up-btn2 rp-btn" data-i="${i}">🔄 Înlocuiește<br><small>din colecție</small></div></div></div></div><p class="up-close">Atinge în afară ca să închizi</p>`;
+    <div class="up-row"><div class="up-btn2 tr-btn" data-i="${i}">🏋 Training ${d.train || 0}/${TRAIN_MAX}<br><small>${(d.train || 0) >= TRAIN_MAX ? 'maxim' : 'costă ' + trainCost(d.train || 0) + ' · ai ' + youthCount()}</small></div><div class="up-btn2 rp-btn" data-i="${i}">🔄 Înlocuiește<br><small>din colecție</small></div></div></div></div><p class="up-close">Atinge în afară ca să închizi</p>`;
   $('hmCard').classList.remove('hidden');
 }
 $('hmPitch').addEventListener('click', (e) => {          // atingi un card: il vezi mare, cu toate statisticile
@@ -2216,8 +2216,7 @@ $('dyBack').addEventListener('click', () => { $('dailyPanel').classList.add('hid
 const COIN_SHOP = {
   csPlayer: { price: 15000, buy: () => { const p = pickWeighted(80, packCap()), c = addToCollection(p); openPlayerReveal(p.country, p.club, cardD(c), p.role); } },
   csChamp: { price: 60000, buy: () => champCard() },
-  csGems: { price: 12000, buy: () => addGems(1000, 'schimbat pe bani') },
-  csAcad: { price: 2500, buy: () => { const n = []; for (let i = 0; i < 3; i++) n.push(giveAcademyPack().ovr); toast('🏋 3 tineri pentru Training: ' + n.join(', '), 3); } },
+  csAcad: { price: 2500, buy: () => { addYouth(5); toast('🏋 +5 jucători de antrenament · ai ' + youthCount(), 3); } },
 };
 for (const id in COIN_SHOP) $(id).addEventListener('click', () => {
   const it = COIN_SHOP[id];
@@ -2314,7 +2313,18 @@ for (const k in RANK_MODES) prog.rank[k] = prog.rank[k] || { div: 0, stage: DIVS
 let rankPending = null;
 const stars3 = (n) => '⭐'.repeat(n) + '⚪'.repeat(3 - n);
 function divLine(r) { return r.div === CHAMP ? '🏆 FC Champion · ' + (r.champ % 10) + '/10 victorii' : DIVS[r.div].n + ' · Etapa ' + r.stage + ' ' + stars3(r.stars); }
-function rankResult(mode, won) {                          // aplica rezultatul meciului si spune ce s-a intamplat
+// premii in JOACĂ: la fiecare etapa urcata, mai mari la liga noua, foarte mare la FC Champion
+function rankReward(r, newDiv) {
+  const k = r.div + 1, out = [];
+  let gems, orbs, youth;
+  if (r.div === CHAMP) { gems = 20000; orbs = 1000; youth = 1000; }
+  else if (newDiv) { gems = 1000 * k; orbs = 150 * k; youth = 10 * k; }
+  else { gems = 300 * k; orbs = 40 * k; youth = 5; }
+  prog.gems += gems; prog.orbs = (prog.orbs || 0) + orbs; addYouth(youth); saveProg(); updateGems();
+  out.push('💎 ' + gems.toLocaleString('ro-RO'), '🔵 ' + orbs.toLocaleString('ro-RO') + ' rank-up', '🏋 ' + youth.toLocaleString('ro-RO') + ' jucători de antrenament');
+  if (newDiv && r.div >= 4) { prog.champGift = (prog.champGift || 0) + 1; out.push('🏆 un jucător Campion'); }   // World Class, Legendary, FC Champion
+  return '\n🎁 Premiu: ' + out.join(' · ');
+}function rankResult(mode, won) {                          // aplica rezultatul meciului si spune ce s-a intamplat
   const r = prog.rank[mode]; if (!r) return '';
   let t;
   if (r.div === CHAMP) {
@@ -2324,8 +2334,8 @@ function rankResult(mode, won) {                          // aplica rezultatul m
     r.stars++; t = '⭐ +1 steluță';
     if (r.stars >= 3) {
       r.stars = 0;
-      if (r.stage > 1) { r.stage--; t = '🎉 Ai trecut la Etapa ' + r.stage + '!'; }
-      else { r.div++; r.stage = DIVS[r.div].st; t = '🎉🎉 Ai urcat în ' + DIVS[r.div].n + '!'; }
+      if (r.stage > 1) { r.stage--; t = '🎉 Ai trecut la Etapa ' + r.stage + '!' + rankReward(r, false); }
+      else { r.div++; r.stage = DIVS[r.div].st; t = '🎉🎉 Ai urcat în ' + DIVS[r.div].n + '!' + rankReward(r, true); }
       sfx.goal();
     }
   } else if (r.div <= SHIELD_TOP && r.shields > 0) { r.shields--; t = '🛡 O steluță protectoare te-a salvat (mai ai ' + r.shields + ')'; }
@@ -2426,19 +2436,22 @@ function buyPlayerPack() {
 }
 function giveAcademyPack() { const c = academyCard(); prog.coll.push(c); saveProg(); return c; }
 // training: folosesti un tanar de la academie (cel mai slab) ca sa cresti un jucator din echipa
+// training: pentru fiecare nivel folosesti jucatori slabi (de antrenament): nivelurile 1-10 = 5, 11-20 = 7, 21-30 = 10
+const trainCost = (lv) => (lv < 10 ? 5 : lv < 20 ? 7 : 10);
+function youthFree() { const inSquad = new Set(prog.squad[prog.myClub] || []); return prog.coll.filter((c) => c.academy && !inSquad.has(c.uid)); }
+const youthCount = () => (prog.youth || 0) + youthFree().length;
+function addYouth(n) { prog.youth = (prog.youth || 0) + n; saveProg(); }
 function trainPlayer(i) {
-  const d = TEAMS[0].players[i], key = upgKey(TEAMS[0].id, d), lv = prog.train[key] || 0;
+  const d = TEAMS[0].players[i], key = upgKey(TEAMS[0].id, d), lv = prog.train[key] || 0, need = trainCost(lv);
   if (lv >= TRAIN_MAX) return toast('Trainingul e deja la maxim (' + TRAIN_MAX + ') 💪', 2);
-  const inSquad = new Set(prog.squad[TEAMS[0].id] || []);
-  const fod = prog.coll.filter((c) => c.academy && !inSquad.has(c.uid)).sort((a, b) => a.ovr - b.ovr)[0];
-  if (!fod) return toast('Nu ai tineri de la academie. Câștigă meciuri ca să primești pachete de antrenament! 🎁', 3.5);
-  prog.coll = prog.coll.filter((c) => c !== fod);
-  const gain = fod.ovr >= 65 ? 2 : 1; prog.train[key] = Math.min(TRAIN_MAX, lv + gain); saveProg();
+  if (youthCount() < need) return toast('Îți trebuie ' + need + ' jucători de antrenament (ai ' + youthCount() + '). Îi primești când câștigi meciuri și urci etape! 🏋', 3.5);
+  let left = need; const fromTok = Math.min(prog.youth || 0, left); prog.youth = (prog.youth || 0) - fromTok; left -= fromTok;
+  if (left > 0) { const use = new Set(youthFree().sort((a, b) => a.ovr - b.ovr).slice(0, left)); prog.coll = prog.coll.filter((c) => !use.has(c)); }
+  prog.train[key] = lv + 1; saveProg();
   applyClubs(clubIds); sfx.kick(0.4);
-  toast('🏋 ' + d.name + ': training ' + prog.train[key] + '/' + TRAIN_MAX + ' (a folosit pe ' + fod.fod.name + ')', 3);
+  toast('🏋 ' + d.name + ': training ' + prog.train[key] + '/' + TRAIN_MAX + ' (au ajutat ' + need + ' jucători slabi)', 3);
   showCardBig(i);
-}
-// inlocuirea unui jucator din echipa cu un card din colectie
+}// inlocuirea unui jucator din echipa cu un card din colectie
 let collSlot = null;
 // vanzarea jucatorilor de care nu ai nevoie: primesti gemuri dupa nota (indexul de preturi)
 const SELL_INDEX = { 80: 700, 81: 800, 82: 900, 83: 1000, 84: 1200, 85: 1500, 86: 1800, 87: 2200, 88: 2600, 89: 3100, 90: 3700, 91: 4400, 92: 5200, 93: 6500, 94: 8000, 95: 10000 };
@@ -2526,7 +2539,13 @@ function buyRot(coins) {
   if (coins) prog.coins -= ROT_COINS; else prog.gems -= ROT_GEMS;
   saveProg(); updateGems(); rotCard();
 }
-$('spRot').addEventListener('click', () => buyRot(false));
+const GOLD_PACK = 20000;                                  // pachet auriu: sigur un jucator auriu (93+)
+$('spGoldPk').addEventListener('click', () => {
+  if (prog.gems < GOLD_PACK) return toast('Îți mai trebuie ' + (GOLD_PACK - prog.gems).toLocaleString('ro-RO') + ' 💎', 3);
+  prog.gems -= GOLD_PACK; updateGems(); saveProg();
+  const p = pickWeighted(GOLD_FROM, Math.max(packCap(), GOLD_FROM)), c = addToCollection(p);
+  openPlayerReveal(p.country, p.club, cardD(c), p.role);
+});$('spRot').addEventListener('click', () => buyRot(false));
 $('csRot').addEventListener('click', () => buyRot(true));function openShop() { const r = packRot(); $('spRotT').textContent = r.ic + ' ' + r.n; $('csRotT').textContent = r.ic + ' ' + r.n; document.querySelectorAll('.rot-left').forEach((el) => { el.textContent = 'se schimbă în ' + r.left + (r.left === 1 ? ' zi' : ' zile'); }); $('shopPanel').classList.remove('hidden'); updateGems(); $('spCount').textContent = prog.coll.length + ' carduri'; $('spRange').textContent = 'un jucător adevărat, nota 80–' + packCap(); }
 $('spPlayer').addEventListener('click', buyPlayerPack);
 $('spTeams').addEventListener('click', () => { $('shopPanel').classList.add('hidden'); openPacks(); });
@@ -3086,7 +3105,7 @@ if (new URLSearchParams(location.search).has('cointest')) {    // test: bani, ob
       prog.rank.vs = { div: 0, stage: 1, stars: 0, shields: 5, champ: 0 }; startRanked('vs'); game.score = [1, 0]; endMatch(); res.push('dupa victorie Versus: bani=' + prog.coins);
       showHome(); openDaily(); const cl = $('dyList').querySelector('.claim'); res.push('obiective gata=' + $('dyList').querySelectorAll('.claim').length); if (cl) cl.click(); res.push('dupa luat: bani=' + prog.coins);
       prog.coins = 70000; openShop(); $('csChamp').click(); res.push('pachet campion: bani=' + prog.coins + ' carte=' + (prog.coll[0] && prog.coll[0].club));
-      $('csGems').click(); res.push('schimb: bani=' + prog.coins);
+
       res.push('sezon=' + S.name + ' jocuri=' + Object.values(WINTER_GAMES).map((g) => g.name).join('/'));
     } catch (e) { res.push('ERR ' + e.stack); }
     prog = JSON.parse(saved); saveProg();
@@ -3108,6 +3127,23 @@ if (new URLSearchParams(location.search).has('myteamtest')) {  // test: echipa m
       const r = packRot(); prog.gems = 7000; openShop(); $('spRot').click(); res.push('pachet ' + r.n + ' (' + r.left + ' zile): gemuri=' + prog.gems + ' card=' + prog.coll[prog.coll.length - 1].club);
     } catch (e) { res.push('ERR ' + e.stack); }
     prog = JSON.parse(saved); saveProg(); applyClubs(savedClubs);
+    const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = res.join(' | '); document.body.append(pre);
+  }, 0);
+}
+if (new URLSearchParams(location.search).has('t58test')) {     // test v58: premii la etape, training cu 5/7/10, pachet auriu
+  const res = [], saved = JSON.stringify(prog);
+  setTimeout(() => {
+    try {
+      prog.gems = 0; prog.orbs = 0; prog.youth = 0; prog.champGift = 0;
+      prog.rank.vs = { div: 1, stage: 2, stars: 2, shields: 5, champ: 0 }; rankResult('vs', true);
+      res.push('etapa urcata: ' + divLine(prog.rank.vs) + ' gemuri=' + prog.gems + ' orbs=' + prog.orbs + ' tineri=' + prog.youth);
+      prog.rank.vs = { div: 5, stage: 1, stars: 2, shields: 0, champ: 0 }; const t = rankResult('vs', true);
+      res.push('FC Champion: gemuri=' + prog.gems + ' orbs=' + prog.orbs + ' tineri=' + prog.youth + ' campion=' + prog.champGift);
+      prog.myClub = clubIds[0]; applyClubs(clubIds); const key = upgKey(TEAMS[0].id, TEAMS[0].players[9]); prog.train[key] = 9; prog.youth = 20;
+      trainPlayer(9); res.push('training 9->' + prog.train[key] + ' tineri=' + prog.youth); trainPlayer(9); res.push('10->' + prog.train[key] + ' tineri=' + prog.youth);
+      prog.gems = 25000; openShop(); $('spGoldPk').click(); const c = prog.coll[prog.coll.length - 1]; res.push('pachet auriu: gemuri=' + prog.gems + ' nota=' + c.ovr);
+    } catch (e) { res.push('ERR ' + e.stack); }
+    prog = JSON.parse(saved); saveProg();
     const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = res.join(' | '); document.body.append(pre);
   }, 0);
 }
