@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 44;
+const BUILD = 45;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -1951,6 +1951,23 @@ $('hmOnline').addEventListener('click', () => { initAudio(); showNetPanel(true);
 $('hm2p').addEventListener('click', () => { initAudio(); startMatch(2); });
 $('hmSet').addEventListener('click', () => { $('home').classList.add('hidden'); $('menu').classList.remove('hidden'); });
 $('setBack').addEventListener('click', () => showHome());
+// prietenii pot instala jocul ca aplicatie (buton "Instaleaza") si il poti trimite cu un link
+const GAME_URL = 'https://paulduna.github.io/joc-fotbal/';
+const isApp = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone;
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('hmInstall').classList.remove('hidden'); });
+window.addEventListener('appinstalled', () => { $('hmInstall').classList.add('hidden'); toast('📲 Aplicația Fotbal 3D e instalată! O găsești pe ecranul telefonului', 4); });
+if (!isApp && /iPhone|iPad/.test(navigator.userAgent)) $('hmInstall').classList.remove('hidden');
+$('hmInstall').addEventListener('click', async () => {
+  if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch (_) {} installEvt = null; $('hmInstall').classList.add('hidden'); }
+  else toast('Pe iPhone: apasă butonul Partajează (pătratul cu săgeată), apoi „Adaugă pe ecranul principal”', 6);
+});
+$('hmShare').addEventListener('click', async () => {
+  const data = { title: 'Fotbal 3D', text: 'Hai să jucăm Fotbal 3D! ⚽ Deschide link-ul și apasă „Instalează”:', url: GAME_URL };
+  try { if (navigator.share) { await navigator.share(data); return; } } catch (_) { return; }
+  try { await navigator.clipboard.writeText(GAME_URL); toast('🔗 Link copiat! Lipește-l prietenilor pe WhatsApp: ' + GAME_URL, 5); }
+  catch (_) { toast('Trimite prietenilor link-ul: ' + GAME_URL, 6); }
+});
 // la gol: cardul marcatorului intra din dreapta, sta 3 secunde, apoi iese
 let goalCardT = 0;
 function showGoalCard(p) {
