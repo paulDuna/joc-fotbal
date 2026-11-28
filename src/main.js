@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 50;
+const BUILD = 51;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -187,17 +187,29 @@ if (isTouch) {
   });
   const up = (e) => { if (e.pointerId === stick.id) reset(); };
   zone.addEventListener('pointerup', up); zone.addEventListener('pointercancel', up);
-  const button = (id, code) => {
-    const el = $(id);
-    const off = (e) => { e.preventDefault(); if (LOCAL.keys.has(code)) { LOCAL.keys.delete(code); LOCAL.released.add(code); } el.classList.remove('on'); };
+  const button = (id, code, swipe) => {
+    const el = $(id); let sx = 0, sy = 0, sw = false;
+    const off = (e) => {
+      e.preventDefault(); el.classList.remove('on', 'swipe');
+      if (swipe === 'pass') {                              // PASA: la ridicarea degetului; trasa in sus = centrare
+        if (!LOCAL.keys.has(code)) return; LOCAL.keys.delete(code); LOCAL.pressed.add(sw ? 'CrossPass' : code); LOCAL.released.add(code); return;
+      }
+      if (swipe === 'shoot' && sw) LOCAL.pressed.add('PowerShot');   // SUT tras la dreapta = sut puternic
+      if (LOCAL.keys.has(code)) { LOCAL.keys.delete(code); LOCAL.released.add(code); }
+    };
     el.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); initAudio();
+      e.preventDefault(); initAudio(); sx = e.clientX; sy = e.clientY; sw = false;
       try { el.setPointerCapture(e.pointerId); } catch (_) {}
-      if (!LOCAL.keys.has(code)) LOCAL.pressed.add(code); LOCAL.keys.add(code); el.classList.add('on');
+      if (!LOCAL.keys.has(code) && swipe !== 'pass') LOCAL.pressed.add(code); LOCAL.keys.add(code); el.classList.add('on');
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!swipe || !LOCAL.keys.has(code)) return;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if ((swipe === 'shoot' && dx > 40) || (swipe === 'pass' && dy < -40)) { sw = true; el.classList.add('swipe'); }
     });
     el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off);
   };
-  button('bPass', 'KeyF'); button('bShoot', 'KeyG'); button('bThrough', 'KeyR'); button('bSprint', 'ShiftLeft'); button('bTrick', 'KeyE');
+  button('bPass', 'KeyF', 'pass'); button('bShoot', 'KeyG', 'shoot'); button('bThrough', 'KeyR'); button('bSprint', 'ShiftLeft'); button('bTrick', 'KeyE'); button('bKeeper', 'KeyV');
   window.addEventListener('pointerdown', () => { if (game.state === 'end' && performance.now() - endAt > 1500) toMenu(); });
   window.addEventListener('contextmenu', (e) => e.preventDefault());
 }
@@ -408,7 +420,7 @@ let crossUi = false;
 function updateTouchUi() {
   if (!isTouch || !humans.length) return;
   const hc = humans[0].ctrl, cr = !!hc && ball.owner === hc && canCross(hc);            // ADANCIME devine CENTRA pe margine, langa careu
-  if (cr !== crossUi) { crossUi = cr; $('bThrough').querySelector('.atk').innerHTML = cr ? 'CEN-<br>TRĂ' : 'ADÂN-<br>CIME'; }
+  if (cr !== crossUi) { crossUi = cr; $('bPass').classList.toggle('can-cross', cr); }   // pe margine: sageata pe PASA (trage in sus = centrare)
   const def = game.state === 'shootout' ? !!SO.taker && SO.taker.team !== humans[0].team : !(ball.owner && ball.owner.team === humans[0].team);
   if (def !== defUi) { defUi = def; document.body.classList.toggle('def', def); }
 }
@@ -731,11 +743,11 @@ function kick(p, vx, vy, vz) {
 function doPass(p, m, dx, dz, through) {
   let sp = 21, vy = 0;
   if (m) {
-    const d0 = Math.hypot(m.x - p.x, m.z - p.z), lead = Math.min(0.8, d0 / 24);
+    const d0 = Math.hypot(m.x - p.x, m.z - p.z), lead = Math.min(1.1, d0 / Math.sqrt(100 + 12 * d0) * 0.9);   // trimisa acolo unde ajunge colegul
     if (through) { dx = clamp(m.x + p.sign * (7 + d0 * 0.25), -HALF_L + 3, HALF_L - 3) - p.x; dz = clamp(m.z + m.vz * 0.8, -HALF_W + 2, HALF_W - 2) - p.z; }
     else { dx = m.x + m.vx * lead - p.x; dz = m.z + m.vz * lead - p.z; }
     const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
-    if (d > 30 || ball.cornerK === p) { vy = d > 30 ? 7 : 6; sp = d / (2 * vy / 9.81) * 0.9; } else sp = Math.sqrt(140 + 17 * d);  // pase pe jos: rapide, dar usor de controlat
+    if (d > 30 || ball.cornerK === p) { vy = d > 30 ? 7 : 6; sp = d / (2 * vy / 9.81) * 0.9; } else sp = Math.sqrt(100 + 12 * d);  // pase pe jos: naturale, usor de primit
   }
   const e = rnd((1 - p.d.pas / 100) * 0.16), c = Math.cos(e), s = Math.sin(e);
   [dx, dz] = [dx * c - dz * s, dx * s + dz * c];
@@ -746,7 +758,7 @@ function doPass(p, m, dx, dz, through) {
   ball.passTarget = m || null; ball.offside = off ? m : null; ball.offLineX = lineAtPass;
 }
 
-function shoot(p, power, aimZ) {
+function shoot(p, power, aimZ, ps) {                     // ps = sut puternic (mai rapid, mai jos)
   stats.shots[p.team]++;
   const s = p.sign, gx = HALF_L * s;
   if (aimZ == null && p.fx * s > 0.25 && Math.abs(gx - p.x) < 42) {
@@ -755,7 +767,7 @@ function shoot(p, power, aimZ) {
   }
   let dx = p.fx, dz = p.fz;
   if (aimZ != null) { dx = gx - p.x; dz = aimZ - p.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; }
-  const sp = (23 + 17 * power) * (0.85 + p.d.sho * 0.0015);   // suturi tari: pana la ~40 m/s (~140 km/h)
+  const sp = (23 + 17 * power) * (0.85 + p.d.sho * 0.0015) * (ps ? 1.15 : 1);   // suturi tari: pana la ~40 m/s (~140 km/h)
   // sut cu efect: pleaca putin pe langa si se curbeaza spre tinta (cu cat e mai bland, cu atat are mai mult efect)
   const dist = Math.hypot(gx - p.x, (aimZ ?? p.z) - p.z);
   let curve = 0;
@@ -767,7 +779,7 @@ function shoot(p, power, aimZ) {
   const e = rnd((0.02 + (1 - p.d.sho / 100) * 0.22 + power * 0.04) * (p.human ? 0.6 : dk(p).shot)), c = Math.cos(e), sn = Math.sin(e);
   [dx, dz] = [dx * c - dz * sn, dx * sn + dz * c];
   p.fx = dx; p.fz = dz;
-  kick(p, dx * sp, 1.2 + power * power * 7.5 + Math.random() * 1.5, dz * sp);
+  kick(p, dx * sp, ps ? 1.2 + Math.random() * 1.6 : 1.2 + power * power * 7.5 + Math.random() * 1.5, dz * sp);
   ball.curve = curve;
 }
 
@@ -922,6 +934,14 @@ function gkAI(p, dt) {
     }
     return;
   }
+  if (p.rushT > 0 && !ball.owner && ball.vx * -s > 6) p.rushT = 0;     // vine sut: renunta si apara
+  if (p.rushT > 0) {                                      // iesirea portarului: alearga la minge si incearca deposedarea
+    p.rushT -= dt;
+    const d = chaseBall(p, dt), o = ball.owner;
+    if (o && o.team !== p.team && d < 1.7 && p.tackleCd <= 0) { face(p, (ball.x - p.x) / (d || 1), (ball.z - p.z) / (d || 1)); startLunge(p); p.rushT = 0; }
+    if (Math.abs(p.x - gx) > 30) p.rushT = 0;
+    return;
+  }
   const bdx = ball.x - gx, bdz = ball.z, bd = Math.hypot(bdx, bdz) || 1;
   // sut spre poarta -> plonjon spre punctul in care mingea trece linia
   if (!ball.owner && ball.vx * -s > 6) {
@@ -933,7 +953,7 @@ function gkAI(p, dt) {
         if (d > 0.15) {
           const sp = Math.min((5.2 + p.d.def * 0.024) * (0.75 + 0.25 * dk(p).gk), d / Math.max(dt, t * 0.5));
           p.vx = dx / d * sp; p.vz = dz / d * sp; p.x += p.vx * dt; p.z += p.vz * dt;
-          if (Math.abs(dz) > 0.9 && p.diveT <= 0) { p.diveT = 0.9; p.diveDir = Math.sign(dz * p.fx - dx * p.fz) || 1; }   // plonjon
+          if (Math.abs(dz) > 0.45 && p.diveT <= 0) { p.diveT = 0.9; p.diveDir = Math.sign(dz * p.fx - dx * p.fz) || 1; }   // plonjon
         } else { p.vx = p.vz = 0; }
         return;
       }
@@ -1020,9 +1040,14 @@ function updateHuman(h, dt) {
     }
     h.passTo = humanPassTarget(p, il ? ix : p.fx, il ? iz : p.fz);
     const thr = anyPressed(K.through);
-    if (anyPressed(K.pass) || thr) {
+    const me1 = h === humans[0] || h.remote, setP = ball.throwIn === p || ball.freeKick === p;
+    if (!setP && (pressed.has('PowerShot') || (me1 && pressed.has('KeyQ')))) {   // sut puternic: tare si jos
+      if (il) face(p, ix, iz); shoot(p, 1, undefined, true); h.charging = false; h.charge = 0; return;
+    }
+    const crossKey = ball.throwIn !== p && (pressed.has('CrossPass') || (me1 && pressed.has('KeyX')));
+    if (anyPressed(K.pass) || thr || crossKey) {
       const dx = il ? ix : p.fx, dz = il ? iz : p.fz, m = humanPassTarget(p, dx, dz);
-      if (thr && canCross(p)) {                          // pe margine, langa careu: centrare inalta in careu
+      if (crossKey) {                                     // centrare inalta in careu (PASA trasa in sus / tasta X)
         const mc = doCross(p); h.charging = false; h.charge = 0; h.recvT = 2.2;
         if (mc && !mc.isGK) { h.ctrl.human = null; h.ctrl = mc; mc.human = h; }
         return;
@@ -1063,6 +1088,7 @@ function updateHuman(h, dt) {
       if (best) { p.human = null; h.ctrl = best; best.human = h; return; }
     }
     if (anyPressed(K.shoot)) { if (il) face(p, ix, iz); startLunge(p); return; }
+    if (pressed.has('KeyV') && (h === humans[0] || h.remote) && gkOf(h.team) && !ball.owner?.isGK) { const g = gkOf(h.team); g.rushT = 2.2; toast('🧤 Portarul iese!', 1.2); }
   }
   const sp = topSpeed(p, sprint && il > 0, dt);
   if (il) { if (ball.throwIn === p || ball.freeKick === p) face(p, ix, iz, Math.min(1, 8 * dt)); move(p, ix, iz, sp, dt); }
@@ -1124,7 +1150,7 @@ function pickups() {
     if (ball.noPick === p && ball.noPickT > 0) continue;
     const hands = p.isGK && inOwnBox(p);
     // cat de departe ajunge un jucator la minge (picior intins): mai mare = pasele sunt oprite/interceptate mai usor
-    const reach = hands ? (p.diveT > 0 ? 1.9 : 1.4) : p.lungeT > 0 ? 1.5 : ball.passTarget === p ? 1.45 : 1.15;   // cine primeste pasa ajunge mai usor la minge
+    const reach = hands ? (p.diveT > 0 ? 1.9 : 1.4) : p.lungeT > 0 ? 1.5 : ball.passTarget === p ? 1.8 : 1.15;   // cine primeste pasa ajunge mai usor la minge
     const d = Math.hypot(p.x - ball.x, p.z - ball.z);
     if (d < reach && ball.y < (hands ? 2.6 : 1.4) && d < bd) { bd = d; best = p; }
   }
@@ -1142,6 +1168,7 @@ function pickups() {
   const p = best, rel = Math.hypot(ball.vx - p.vx, ball.vz - p.vz);
   if (p.isGK && inOwnBox(p)) {
     const gs = dk(p).gk;
+    if (rel > 10 && p.diveT <= 0 && Math.abs(ball.z - p.z) > 0.3) { const dx = ball.x - p.x, dz = ball.z - p.z; p.diveT = 0.9; p.diveDir = Math.sign(dz * p.fx - dx * p.fz) || 1; }   // se arunca dupa minge
     if (rel < 12 || Math.random() < (0.16 + p.d.def * 0.002) * gs) { setOwner(p); return; }
     if (Math.random() < p.d.def * 0.0058 * gs) {         // respinge
       ball.vx = -ball.vx * 0.35 + rnd(2); ball.vz = ball.vz * 0.5 + rnd(7); ball.vy = 2 + Math.random() * 3;
@@ -1692,7 +1719,7 @@ function drillOutcome(scored, text) {
   if (scored && d.ice && !isIceTarget()) { scored = false; text = 'Gol, dar nu în țintă 🎯'; }   // la Tinte de gheata conteaza doar colturile
   else if (scored && d.ice) text = '🎯 Țintă de gheață!';
   if (scored) { d.score++; sfx.goal(); goalFx(Math.sign(ball.x) || 1, ball.z, ball.y, Math.hypot(ball.vx, ball.vz), TEAMS[myTeam].color); } else sfx.ooh();
-  d.n++; d.phase = 'wait'; d.t = 0; game.state = 'train'; ball.owner = null; ball.freeKick = null; game.fkAim = null; fkDots.visible = false;
+  d.n++; d.phase = 'wait'; d.t = 0; game.state = 'train'; if (!(ball.owner && ball.owner.isGK)) ball.owner = null; ball.vx = ball.vz = 0; ball.freeKick = null; game.fkAim = null; fkDots.visible = false;
   showMsg((scored ? (text || 'GOOOL! 🎉') : text || 'Ratat!') + '\n' + d.score + ' din ' + d.n, 1.8);
 }
 function drillStep(dt) {
@@ -2777,7 +2804,7 @@ if (new URLSearchParams(location.search).has('crosstest')) {   // test: centrare
     const me = humans[0], s = squad[myTeam][0].sign, w = squad[myTeam][8], st = squad[myTeam][9];
     w.x = s * (HALF_L - 22); w.z = 25; st.x = s * (HALF_L - 10); st.z = 1;
     ball.freeKick = null; ball.owner = null; setOwner(w); ball.protectT = 1; me.ctrl = w;
-    LOCAL.pressed.add('KeyR'); T(1);
+    LOCAL.pressed.add('KeyX'); T(1);
     res.push('centrare: aer=' + !ball.owner + ' vy=' + ball.vy.toFixed(1) + ' tinta=' + (ball.passTarget ? ball.passTarget.d.name : 'punct'));
     let who = null; for (let i = 0; i < 150 && !who; i++) { T(1); if (ball.owner) who = ball.owner.d.name; if (ball.lastPlayer && ball.lastPlayer !== w && !who && ball.lastPlayer.team === myTeam) who = 'cap: ' + ball.lastPlayer.d.name; }
     res.push('dupa centrare: ' + (who || 'nimeni') + ' log=' + log.slice(-2).join(' / '));
@@ -2791,6 +2818,34 @@ if (new URLSearchParams(location.search).has('crosstest')) {   // test: centrare
     T(120);
     res.push('pasa: owner=' + (ball.owner ? ball.owner.d.name : 'nimeni') + ' (trebuia ' + b.d.name + ')');
     LOCAL.keys.clear();
+  } catch (e) { res.push('ERR ' + e.stack); }
+  const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = res.join(' | '); document.body.append(pre);
+}
+if (new URLSearchParams(location.search).has('t51test')) {     // test v51: sut puternic, iesirea portarului, plonjon la parada
+  const res = [], dt = 1 / 60, T = (n) => { for (let i = 0; i < n; i++) tick(dt, 0); };
+  try {
+    startMatch(1); T(120);
+    const me = humans[0], s = squad[myTeam][0].sign, st = squad[myTeam][9], k = gkOf(1 - myTeam);
+    for (const q of players) if (q.team === myTeam && !q.isGK) { q.x = -s * 20; q.z = -30; }
+    st.x = s * (HALF_L - 18); st.z = 2; st.fx = s; st.fz = 0; ball.freeKick = null; ball.owner = null; setOwner(st); ball.protectT = 1; me.ctrl = st;
+    LOCAL.pressed.add('PowerShot'); T(1);
+    res.push('sut puternic: v=' + Math.hypot(ball.vx, ball.vz).toFixed(1) + ' vy=' + ball.vy.toFixed(1));
+    let dove = false, out = ''; for (let i = 0; i < 90; i++) { T(1); if (k.diveT > 0) dove = true; if (ball.owner) { out = ball.owner.d.name; break; } }
+    res.push('portar plonjeaza=' + dove + ' minge la=' + (out || 'nimeni') + ' scor=' + game.score.join('-'));
+    // iesirea portarului: adversarul vine spre poarta mea
+    startMatch(1); T(120);
+    const op = squad[1 - myTeam][9], g = gkOf(myTeam);
+    for (const q of players) if (q !== op && q !== g) { q.x = s * 30; q.z = 30; }
+    op.x = -s * (HALF_L - 22); op.z = 0; ball.freeKick = null; ball.owner = null; setOwner(op); ball.protectT = 0;
+    const gx0 = g.x; me.ctrl = squad[myTeam][5]; LOCAL.pressed.add('KeyV'); T(1);
+    res.push('iesire: rushT=' + (g.rushT || 0).toFixed(2));
+    let lunge = false; for (let i = 0; i < 120; i++) { op.vx = op.vz = 0; T(1); if (g.lungeT > 0) lunge = true; }
+    res.push('portarul a iesit ' + Math.abs(g.x - gx0).toFixed(1) + 'm, deposedare=' + lunge + ' minge la=' + (ball.owner ? ball.owner.d.name : 'nimeni'));
+    // centrare cu X de oriunde
+    startMatch(1); T(120);
+    const w = squad[myTeam][8]; w.x = s * 10; w.z = 20; ball.freeKick = null; ball.owner = null; setOwner(w); me.ctrl = w; ball.protectT = 1;
+    LOCAL.pressed.add('KeyX'); T(1);
+    res.push('centrare X: aer=' + !ball.owner + ' vy=' + ball.vy.toFixed(1));
   } catch (e) { res.push('ERR ' + e.stack); }
   const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = res.join(' | '); document.body.append(pre);
 }

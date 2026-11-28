@@ -63,7 +63,14 @@
   #bThrough { right: calc(112px + env(safe-area-inset-right)); bottom: 108px; border-color: #4ae3ff; width: 74px; height: 74px; font-size: 12px; }
   .tb .dfn { display: none; }
   body.def .tb .atk { display: none; } body.def .tb .dfn { display: inline; }
-  body.def #bThrough { opacity: .25; }
+  body.def #bThrough { display: none; }
+  #bKeeper { display: none; right: calc(112px + env(safe-area-inset-right)); bottom: 108px; border-color: #4ae3ff; width: 78px; height: 78px; font-size: 11px; }
+  body.def #bKeeper { display: flex; }
+  .tb.swipe { background: rgba(255,216,74,.55); }
+  #bPass.can-cross::after { content: '⬆ centrare'; position: absolute; top: -20px; font-size: 11px; color: #ffd84a; white-space: nowrap; }
+  body.def #bPass.can-cross::after { display: none; }
+  #bShoot::after { content: '➜'; position: absolute; right: 4px; font-size: 14px; color: #ff5a36; opacity: .8; }
+  body.def #bShoot::after { display: none; }
   #bTrick { right: calc(214px + env(safe-area-inset-right)); bottom: 20px; border-color: #c77dff; width: 66px; height: 66px; font-size: 12px; }
   body.def #bTrick { opacity: .25; }
   #rotate { position: fixed; inset: 0; background: #0b1420; display: none; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; text-align: center; padding: 30px; z-index: 50; }
@@ -352,7 +359,7 @@
   <div class="box">
     <h1>⚙️ Setări</h1>
     <div class="opts"><div class="opt" id="setBack">◀ Înapoi la echipă</div></div>
-    <p class="sub">Albaștrii vs. Roșiii · 90 de minute · prelungiri · penalty-uri · <b style="color:#ffd84a">versiunea 50</b></p>
+    <p class="sub">Albaștrii vs. Roșiii · 90 de minute · prelungiri · penalty-uri · <b style="color:#ffd84a">versiunea 51</b></p>
     <div class="opts menu-opts">
       <div class="opt" data-mode="1"><kbd class="keysOnly">1</kbd> <span class="keysOnly">Un jucător (contra calculatorului)</span><span class="touchOnly">▶ Joacă</span></div>
       <div class="opt keysOnly" data-mode="2"><kbd>2</kbd> Doi jucători</div>
@@ -384,6 +391,7 @@
   <div class="tb" id="bPass"><span class="atk">PASĂ</span><span class="dfn">SCHIMBĂ</span></div>
   <div class="tb" id="bShoot"><span class="atk">ȘUT</span><span class="dfn" style="font-size:12px">DEPOSE-<br>DARE</span></div>
   <div class="tb" id="bSprint">SPRINT</div>
+  <div class="tb" id="bKeeper">🧤<br>IEȘIRE<br>PORTAR</div>
   <div class="tb" id="bTrick"><span class="atk">🌈<br>TRUC</span><span class="dfn">–</span></div>
 </div>
 <div id="toast"></div>
