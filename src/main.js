@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 59;
+const BUILD = 60;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -2544,12 +2544,12 @@ $('spDay').addEventListener('click', () => {
   if (prog.dayPack === today()) return toast('Pachetul zilei l-ai luat azi. Vino mâine pentru altul! ☀️', 3);
   if (prog.gems < DAY_PACK) return toast('Îți mai trebuie ' + (DAY_PACK - prog.gems).toLocaleString('ro-RO') + ' 💎', 3);
   prog.gems -= DAY_PACK; prog.dayPack = today(); updateGems(); saveProg(); renderDayPack();
-  const pool = cardPool().filter((p) => p.ovr >= 85 && p.ovr <= packCap() && p.club !== 'legch');
+  const pool = cardPool().filter((p) => p.ovr >= 85 && p.ovr <= 89 && p.club !== 'legch');   // sub 90
   const w = pool.map((p) => Math.exp(-(p.ovr - 85) / 5)), sum = w.reduce((a, b) => a + b, 0);
   let x = Math.random() * sum, p = pool[pool.length - 1]; for (let i = 0; i < pool.length; i++) { x -= w[i]; if (x <= 0) { p = pool[i]; break; } }
   const c = addToCollection(p); openPlayerReveal(p.country, p.club, cardD(c), p.role);
 });
-function renderDayPack() { const used = prog.dayPack === today(); $('spDay').classList.toggle('used', used); $('spDayS').textContent = used ? '✅ luat azi · vino mâine' : 'o dată pe zi · jucători 85+'; }const GOLD_PACK = 20000;                                  // pachet auriu: sigur un jucator auriu (93+)
+function renderDayPack() { const used = prog.dayPack === today(); $('spDay').classList.toggle('used', used); $('spDayS').textContent = used ? '✅ luat azi · vino mâine' : 'o dată pe zi · jucători 85–89'; }const GOLD_PACK = 20000;                                  // pachet auriu: sigur un jucator auriu (93+)
 $('spGoldPk').addEventListener('click', () => {
   if (prog.gems < GOLD_PACK) return toast('Îți mai trebuie ' + (GOLD_PACK - prog.gems).toLocaleString('ro-RO') + ' 💎', 3);
   prog.gems -= GOLD_PACK; updateGems(); saveProg();
