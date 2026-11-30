@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 60;
+const BUILD = 61;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -2318,8 +2318,8 @@ function rankReward(r, newDiv) {
   const k = r.div + 1, out = [];
   let gems, orbs, youth;
   if (r.div === CHAMP) { gems = 20000; orbs = 1000; youth = 1000; }
-  else if (newDiv) { gems = 1000 * k; orbs = 150 * k; youth = 10 * k; }
-  else { gems = 300 * k; orbs = 40 * k; youth = 5; }
+  else if (newDiv) { gems = 2000; orbs = 1400; youth = 10; }          // liga noua: dublu
+  else { gems = 1000; orbs = 700; youth = 5; }                         // fiecare etapa trecuta: 1.000 gemuri + 700 rank-up
   prog.gems += gems; prog.orbs = (prog.orbs || 0) + orbs; addYouth(youth); saveProg(); updateGems();
   out.push('💎 ' + gems.toLocaleString('ro-RO'), '🔵 ' + orbs.toLocaleString('ro-RO') + ' rank-up', '🏋 ' + youth.toLocaleString('ro-RO') + ' jucători de antrenament');
   if (newDiv && r.div >= 4) { prog.champGift = (prog.champGift || 0) + 1; out.push('🏆 un jucător Campion'); }   // World Class, Legendary, FC Champion
