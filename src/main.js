@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 58;
+const BUILD = 59;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -2539,14 +2539,24 @@ function buyRot(coins) {
   if (coins) prog.coins -= ROT_COINS; else prog.gems -= ROT_GEMS;
   saveProg(); updateGems(); rotCard();
 }
-const GOLD_PACK = 20000;                                  // pachet auriu: sigur un jucator auriu (93+)
+const DAY_PACK = 1000;                                    // pachetul zilei: o data pe zi, ieftin, jucatori mai buni (85+)
+$('spDay').addEventListener('click', () => {
+  if (prog.dayPack === today()) return toast('Pachetul zilei l-ai luat azi. Vino mâine pentru altul! ☀️', 3);
+  if (prog.gems < DAY_PACK) return toast('Îți mai trebuie ' + (DAY_PACK - prog.gems).toLocaleString('ro-RO') + ' 💎', 3);
+  prog.gems -= DAY_PACK; prog.dayPack = today(); updateGems(); saveProg(); renderDayPack();
+  const pool = cardPool().filter((p) => p.ovr >= 85 && p.ovr <= packCap() && p.club !== 'legch');
+  const w = pool.map((p) => Math.exp(-(p.ovr - 85) / 5)), sum = w.reduce((a, b) => a + b, 0);
+  let x = Math.random() * sum, p = pool[pool.length - 1]; for (let i = 0; i < pool.length; i++) { x -= w[i]; if (x <= 0) { p = pool[i]; break; } }
+  const c = addToCollection(p); openPlayerReveal(p.country, p.club, cardD(c), p.role);
+});
+function renderDayPack() { const used = prog.dayPack === today(); $('spDay').classList.toggle('used', used); $('spDayS').textContent = used ? '✅ luat azi · vino mâine' : 'o dată pe zi · jucători 85+'; }const GOLD_PACK = 20000;                                  // pachet auriu: sigur un jucator auriu (93+)
 $('spGoldPk').addEventListener('click', () => {
   if (prog.gems < GOLD_PACK) return toast('Îți mai trebuie ' + (GOLD_PACK - prog.gems).toLocaleString('ro-RO') + ' 💎', 3);
   prog.gems -= GOLD_PACK; updateGems(); saveProg();
   const p = pickWeighted(GOLD_FROM, Math.max(packCap(), GOLD_FROM)), c = addToCollection(p);
   openPlayerReveal(p.country, p.club, cardD(c), p.role);
 });$('spRot').addEventListener('click', () => buyRot(false));
-$('csRot').addEventListener('click', () => buyRot(true));function openShop() { const r = packRot(); $('spRotT').textContent = r.ic + ' ' + r.n; $('csRotT').textContent = r.ic + ' ' + r.n; document.querySelectorAll('.rot-left').forEach((el) => { el.textContent = 'se schimbă în ' + r.left + (r.left === 1 ? ' zi' : ' zile'); }); $('shopPanel').classList.remove('hidden'); updateGems(); $('spCount').textContent = prog.coll.length + ' carduri'; $('spRange').textContent = 'un jucător adevărat, nota 80–' + packCap(); }
+$('csRot').addEventListener('click', () => buyRot(true));function openShop() { renderDayPack(); const r = packRot(); $('spRotT').textContent = r.ic + ' ' + r.n; $('csRotT').textContent = r.ic + ' ' + r.n; document.querySelectorAll('.rot-left').forEach((el) => { el.textContent = 'se schimbă în ' + r.left + (r.left === 1 ? ' zi' : ' zile'); }); $('shopPanel').classList.remove('hidden'); updateGems(); $('spCount').textContent = prog.coll.length + ' carduri'; $('spRange').textContent = 'un jucător adevărat, nota 80–' + packCap(); }
 $('spPlayer').addEventListener('click', buyPlayerPack);
 $('spTeams').addEventListener('click', () => { $('shopPanel').classList.add('hidden'); openPacks(); });
 $('spColl').addEventListener('click', () => openCollection(null));
