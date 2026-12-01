@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 64;
+const BUILD = 65;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -1286,7 +1286,7 @@ function endMatch() {
     const t = myTeam, won = pens ? pens[t] > pens[1 - t] : game.score[t] > game.score[1 - t];
     if (game.rank) rk = rankResult(game.rank, won);
     const cn = won ? (game.rank === 'h2h' ? 700 : game.rank ? 400 : 200) : game.rank ? 100 : 0;   // bani pentru meci
-    if (won) dailyAdd('win');
+    if (won) { dailyAdd('win'); rk += formWin(); }
     if (game.rom && game.mode === 1) { if (won) { prog.romEv.wins++; saveProg(); } rk += won ? '\n🇷🇴 Ai învins Echipa României! (' + prog.romEv.wins + ' victorii) · vezi premiile la Ziua României' : '\n🇷🇴 România a câștigat de data asta. Mai încearcă!'; }
     if (cn) { prog.coins += cn; saveProg(); rk += '\n🪙 +' + cn + ' bani'; }
   }
@@ -1936,7 +1936,7 @@ function stopScan() { if (scanStream) scanStream.getTracks().forEach((t) => t.st
   if (m.st === 'end' && game.state !== 'end') {
     endAt = performance.now();
     const t = net.team, pn = game.pens, won = pn ? pn[t] > pn[1 - t] : game.score[t] > game.score[1 - t];
-    if (won) dailyAdd('win');
+    if (won) { dailyAdd('win'); const fw = formWin(); if (fw) setTimeout(() => toast(fw.trim(), 4), 9500); }
     const cn = won ? (game.rank === 'h2h' ? 700 : game.rank ? 400 : 200) : game.rank ? 100 : 0; if (cn) { prog.coins += cn; saveProg(); }
     if (game.rank) { const rk = rankResult(game.rank, won) + (cn ? '\n🪙 +' + cn + ' bani' : ''); setTimeout(() => toast(rk.trim().replace(/\n/g, ' · '), 9), 300); }
   }
@@ -2028,7 +2028,7 @@ $('netBack').addEventListener('click', () => { netClose(); showNetPanel(false); 
 // ---------- ecranul principal: echipa ta pe teren, din carduri, si butonul mare JOACA ----------
 const POS_RO = { G: 'GK', D: 'CB', M: 'CM', A: 'ST' };                    // pozitiile in engleza
 const SLOT_EN = ['GK', 'RB', 'CB', 'CB', 'LB', 'CM', 'CDM', 'CM', 'RW', 'ST', 'LW'];   // pe fiecare loc din formatie
-const POS_FULL = { GK: 'Goalkeeper', RB: 'Right Back', CB: 'Centre Back', LB: 'Left Back', CDM: 'Defensive Midfielder', CM: 'Central Midfielder', RW: 'Right Winger', ST: 'Striker', LW: 'Left Winger' };
+const POS_FULL = { GK: 'Goalkeeper', RB: 'Right Back', CB: 'Centre Back', LB: 'Left Back', CDM: 'Defensive Midfielder', CM: 'Central Midfielder', RW: 'Right Winger', ST: 'Striker', LW: 'Left Winger', LM: 'Left Midfielder', RM: 'Right Midfielder', CAM: 'Attacking Midfielder', LWB: 'Left Wing Back', RWB: 'Right Wing Back' };
 function cardOvr(d, role) {                               // nota jucatorului, dupa post
   const r = (x) => Math.round(x);
   if (role === 'G') return r(d.def * 0.85 + d.pas * 0.15);
@@ -2129,15 +2129,15 @@ function portrait(d) {
 }function cardHTML(d, role, big, slot) {
   const o = cardOvr(d, role), skin = hex(SKIN[d.t] ?? SKIN[0]), hair = d.s === 'bald' ? 'transparent' : hex(d.h ?? 0x18120e);
   const stats = big ? `<div class="c-stats"><span><b>${d.spd}</b>PAC</span><span><b>${d.dri}</b>DRI</span><span><b>${d.sho}</b>SHO</span><span><b>${d.def}</b>${role === 'G' ? 'REF' : 'DEF'}</span><span><b>${d.pas}</b>PAS</span><span><b>${Math.round((d.spd + d.def) / 2)}</b>PHY</span></div>` : '';
-  return `<div class="card ${d.winter ? 'sc-' + d.winter : cardTier(o)}">${d.lvl ? `<span class="c-lvl dl${d.lvl}">◆${d.lvl}</span>` : ''}${d.train ? `<span class="c-tr">🏋${d.train}</span>` : ''}<span class="c-ovr">${o}</span><span class="c-pos">${slot != null ? SLOT_EN[slot] : POS_RO[role]}</span>${(() => { const ph = portrait(d); return ph ? `<span class="c-av ph" style="background-image:url(${ph})"></span>` : `<span class="c-av" style="background:${skin}"><i style="background:${hair}"></i></span>`; })()}${stats}<span class="c-name">${d.name}</span></div>`;
+  return `<div class="card ${d.winter ? 'sc-' + d.winter : cardTier(o)}">${d.lvl ? `<span class="c-lvl dl${d.lvl}">◆${d.lvl}</span>` : ''}${d.train ? `<span class="c-tr">🏋${d.train}</span>` : ''}<span class="c-ovr">${o}</span><span class="c-pos">${slot != null ? curForm().s[slot].pos : POS_RO[role]}</span>${(() => { const ph = portrait(d); return ph ? `<span class="c-av ph" style="background-image:url(${ph})"></span>` : `<span class="c-av" style="background:${skin}"><i style="background:${hair}"></i></span>`; })()}${stats}<span class="c-name">${d.name}</span></div>`;
 }
 function renderHome() {
   const team = squad[myTeam], pitch = $('hmPitch'); let sum = 0;
   pitch.innerHTML = team.map((p, i) => {
-    const f = FORMATION[i], top = 86 - (f.x + 50) / 66 * 72, left = 50 + f.z / 30 * 38;
+    const f = curForm().s[i], top = 86 - (f.x + 50) / 66 * 72, left = 50 + f.z / 30 * 38;
     sum += cardOvr(p.d, p.role);
     return cardHTML(p.d, p.role, false, i).replace('class="card ', `data-i="${i}" style="left:${left}%;top:${top}%" class="card `);
-  }).join('');
+  }).join('') + `<div class="hm-form">📋 ${prog.form} · Schimbă formația</div>`;
   const mine = TEAMS[0].id === prog.myClub;
   $('hmOvr').textContent = (mine ? '⭐ Echipa mea ' : '👕 Echipă ') + Math.round(sum / team.length);
   $('hmMyTeam').classList.toggle('hidden', mine); $('hmMyTeam').textContent = '⭐ Înapoi la echipa mea: ' + findClub(prog.myClub).club.name;
@@ -2153,13 +2153,14 @@ function showHome() {
 function showCardBig(i) {                                 // cardul mare, cu nivel si butonul de imbunatatire
   const p = squad[myTeam][i], d = p.d, lv = d.lvl || 0, max = lv >= UPG_COST.length;
   const pips = UPG_COST.map((_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('');
-  $('hmCard').innerHTML = `<div class="up-wrap">${cardHTML(d, p.role, true, i)}<div class="up-side"><b>${d.name}</b><small class="up-pos">${POS_FULL[SLOT_EN[i]]}</small><div class="up-pips">${pips}</div><span>Nivel ${lv} / ${UPG_COST.length}</span>
+  $('hmCard').innerHTML = `<div class="up-wrap">${cardHTML(d, p.role, true, i)}<div class="up-side"><b>${d.name}</b><small class="up-pos">${POS_FULL[curForm().s[i].pos]}</small><div class="up-pips">${pips}</div><span>Nivel ${lv} / ${UPG_COST.length}</span>
     ${max ? '<div class="up-max">⭐ Nivel maxim</div>' : `<div class="up-btn" data-i="${i}">⬆ Îmbunătățește<br><small><i class="orb"></i> ${UPG_COST[lv]} · ai ${prog.orbs}</small></div>`}
     <small class="up-hint">Fiecare nivel: +${UPG_STEP} la toate statisticile</small>
     <div class="up-row"><div class="up-btn2 tr-btn" data-i="${i}">🏋 Training ${d.train || 0}/${TRAIN_MAX}<br><small>${(d.train || 0) >= TRAIN_MAX ? 'maxim' : 'costă ' + trainCost(d.train || 0) + ' · ai ' + youthCount()}</small></div><div class="up-btn2 rp-btn" data-i="${i}">🔄 Înlocuiește<br><small>din colecție</small></div></div></div></div><p class="up-close">Atinge în afară ca să închizi</p>`;
   $('hmCard').classList.remove('hidden');
 }
 $('hmPitch').addEventListener('click', (e) => {          // atingi un card: il vezi mare, cu toate statisticile
+  if (e.target.closest('.hm-form')) return openForm();
   const el = e.target.closest('.card'); if (!el) return;
   showCardBig(+el.dataset.i);
 });
@@ -2209,7 +2210,7 @@ function showGoalCard(p) {
 
 // ---------- deblocarea echipelor: 5 victorii pe Normal/Greu cu o echipa dintr-o tara = urmatoarea echipa din tara ----------
 // + gemuri 💎 (din provocari si meciuri vs AI) cu care cumperi pachete care deblocheaza echipe
-const WINS_PER_UNLOCK = 5, WINS_PER_LEGEND = 10, PACK_PRICE = 4000, LEGEND_PACK_PRICE = 8000;
+const WINS_PER_UNLOCK = 5, WINS_PER_LEGEND = 10, PACK_PRICE = 3500, LEGEND_PACK_PRICE = 3500;
 let prog = { wins: {}, total: 0, packs: [], gems: 500, session: {} };
 try { const s = JSON.parse(localStorage.getItem('fotbal_prog') || 'null'); if (s && s.wins) prog = Object.assign(prog, s); } catch (_) {}
 prog.packs = prog.packs || []; prog.session = prog.session || {}; if (typeof prog.gems !== 'number') prog.gems = 500;
@@ -2360,10 +2361,51 @@ function upgradePlayer(i) {
 }
 
 // ---------- colectia de carduri: pachete de jucatori (80-95), cadou lunar, pachete de antrenament (50-70) si training (max 30) ----------
-const PLAYER_PACK_PRICE = 5000, MONTH_GIFT = 10000, TRAIN_MAX = 30, GOLD_FROM = 93;
+const PLAYER_PACK_PRICE = 3500, MONTH_GIFT = 10000, TRAIN_MAX = 30, GOLD_FROM = 93;
 // nota maxima din pachete: 95 acum (decembrie 2026) si creste cu 3 la fiecare 3 luni (98 din martie 2027...)
 function packCap() { const n = new Date(), months = (n.getFullYear() - 2026) * 12 + n.getMonth() - 11; return 95 + 3 * Math.floor(Math.max(0, months) / 3); }
-prog.coll = prog.coll || []; prog.squad = prog.squad || {}; prog.train = prog.train || {}; prog.uid = prog.uid || 1;
+// ---------- formatii: o formatie noua la fiecare 10 victorii (sau 10.000 💎); fiecare da un bonus echipei tale ----------
+const FS = (r, pos, x, z) => ({ r, pos, x, z });
+const FORMS = {
+  '4-3-3': { n: 'Echilibrată', bonus: { spd: 1, sho: 1, pas: 1, dri: 1, def: 1 }, bt: '+1 la toate', s: [FS('G', 'GK', -50, 0), FS('D', 'RB', -30, 22), FS('D', 'CB', -34, 8), FS('D', 'CB', -34, -8), FS('D', 'LB', -30, -22), FS('M', 'CM', -8, 14), FS('M', 'CDM', -14, 0), FS('M', 'CM', -8, -14), FS('A', 'RW', 12, 24), FS('A', 'ST', 16, 0), FS('A', 'LW', 12, -24)] },
+  '4-4-2': { n: 'Clasică', bonus: { pas: 3, def: 2 }, bt: '+3 PAS · +2 DEF', s: [FS('G', 'GK', -50, 0), FS('D', 'RB', -30, 22), FS('D', 'CB', -34, 8), FS('D', 'CB', -34, -8), FS('D', 'LB', -30, -22), FS('M', 'CM', -12, 8), FS('M', 'CM', -12, -8), FS('M', 'LM', -6, -23), FS('M', 'RM', -6, 23), FS('A', 'ST', 14, 5), FS('A', 'ST', 14, -6)] },
+  '4-2-3-1': { n: 'Creativă', bonus: { sho: 2, dri: 3 }, bt: '+2 SHO · +3 DRI', s: [FS('G', 'GK', -50, 0), FS('D', 'RB', -30, 22), FS('D', 'CB', -34, 8), FS('D', 'CB', -34, -8), FS('D', 'LB', -30, -22), FS('M', 'CDM', -16, 7), FS('M', 'CDM', -16, -7), FS('M', 'CAM', 0, 0), FS('A', 'RW', 8, 22), FS('A', 'ST', 16, 0), FS('A', 'LW', 8, -22)] },
+  '3-5-2': { n: 'Mijloc puternic', bonus: { pas: 3, dri: 3 }, bt: '+3 PAS · +3 DRI', s: [FS('G', 'GK', -50, 0), FS('D', 'CB', -34, 12), FS('D', 'CB', -36, 0), FS('D', 'CB', -34, -12), FS('M', 'LWB', -14, -26), FS('M', 'CM', -10, 9), FS('M', 'CDM', -18, 0), FS('M', 'CM', -10, -9), FS('M', 'RWB', -14, 26), FS('A', 'ST', 14, 5), FS('A', 'ST', 14, -6)] },
+  '3-4-3': { n: 'Atac total', bonus: { spd: 3, sho: 4 }, bt: '+3 PAC · +4 SHO', s: [FS('G', 'GK', -50, 0), FS('D', 'CB', -34, 12), FS('D', 'CB', -36, 0), FS('D', 'CB', -34, -12), FS('M', 'LM', -8, -24), FS('M', 'CM', -10, 8), FS('M', 'CM', -10, -8), FS('M', 'RM', -8, 24), FS('A', 'RW', 12, 22), FS('A', 'ST', 16, 0), FS('A', 'LW', 12, -22)] },
+  '5-3-2': { n: 'Zid de apărare', bonus: { def: 6, spd: 1 }, bt: '+6 DEF · +1 PAC', s: [FS('G', 'GK', -50, 0), FS('D', 'RWB', -26, 26), FS('D', 'CB', -34, 10), FS('D', 'CB', -36, 0), FS('D', 'LWB', -26, -26), FS('M', 'CM', -12, 12), FS('M', 'CDM', -16, 0), FS('M', 'CM', -12, -12), FS('D', 'CB', -34, -10), FS('A', 'ST', 14, 5), FS('A', 'ST', 14, -6)] },
+};
+const FORM_ORDER = ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '5-3-2'], FORM_PRICE = 10000, FORM_WINS = 10;
+prog.forms = prog.forms || ['4-3-3']; prog.form = FORMS[prog.form] ? prog.form : '4-3-3'; prog.formWins = prog.formWins || 0;
+const curForm = () => FORMS[prog.form];
+function applyForm() { const F = curForm(); squad[0].forEach((p, i) => { const s = F.s[i]; p.role = s.r; p.hx = s.x; p.hz = s.z; }); }
+function formBonus(team) { const b = curForm().bonus; team.players.forEach((d, i) => { if (i === 0) return; for (const k in b) d[k] = Math.min(99, d[k] + b[k]); }); return team; }
+function formWin() {                                      // o victorie in plus; la fiecare 10 -> formatie noua gratis
+  prog.formWins++; saveProg();
+  if (prog.formWins % FORM_WINS) return '';
+  const nx = FORM_ORDER.find((k) => !prog.forms.includes(k)); if (!nx) return '';
+  prog.forms.push(nx); saveProg(); setTimeout(() => toast('📋 Formație nouă deblocată: ' + nx + ' (' + FORMS[nx].n + ')!', 4), 2500);
+  return '\n📋 Formație nouă: ' + nx + '!';
+}
+function openForm() { renderForm(); $('formPanel').classList.remove('hidden'); }
+function renderForm() {
+  const left = FORM_WINS - (prog.formWins % FORM_WINS);
+  $('fmInfo').textContent = '🏆 Următoarea formație gratis peste ' + left + (left === 1 ? ' victorie' : ' victorii');
+  $('fmList').innerHTML = FORM_ORDER.map((k) => {
+    const F = FORMS[k], have = prog.forms.includes(k), on = prog.form === k;
+    const dots = F.s.map((s) => `<i class="${s.r}" style="left:${50 + s.z / 30 * 40}%;top:${88 - (s.x + 50) / 66 * 76}%"></i>`).join('');
+    return `<div class="fm-item${on ? ' on' : ''}${have ? '' : ' lock'}" data-f="${k}"><div class="fm-pitch">${dots}</div><b>${k}</b><small>${F.n}</small><span class="fm-bt">${F.bt}</span>
+      <span class="fm-act">${on ? '✅ Activă' : have ? '▶ Alege' : '🔒 ' + FORM_PRICE.toLocaleString('ro-RO') + ' 💎'}</span></div>`;
+  }).join('');
+}
+$('fmList').addEventListener('click', (e) => {
+  const it = e.target.closest('.fm-item'); if (!it) return; const k = it.dataset.f;
+  if (!prog.forms.includes(k)) {
+    if (prog.gems < FORM_PRICE) return toast('Îți mai trebuie ' + (FORM_PRICE - prog.gems).toLocaleString('ro-RO') + ' 💎 · sau câștigă meciuri', 3);
+    prog.gems -= FORM_PRICE; prog.forms.push(k); updateGems(); sfx.goal(); toast('🔓 Ai deblocat formația ' + k + '!', 3);
+  }
+  prog.form = k; saveProg(); applyClubs(clubIds); renderForm(); renderHome();
+});
+$('fmBack').addEventListener('click', () => $('formPanel').classList.add('hidden'));prog.coll = prog.coll || []; prog.squad = prog.squad || {}; prog.train = prog.train || {}; prog.uid = prog.uid || 1;
 // ---------- JOACĂ: ligi cu steluțe (Versus = 1 min 30 s, Head-to-Head = meci de 90 de minute) ----------
 // Câștigi = +1 steluță; 3 steluțe = treci la etapa următoare (Etapa 5 -> ... -> Etapa 1 -> liga următoare).
 // Pierzi = -1 steluță. Până la World Class inclusiv te apără întâi cele 5 steluțe protectoare.
@@ -2550,12 +2592,12 @@ function sellCard(el) {
 }function openCollection(slot) {
   $('clIndex').classList.add('hidden');
   collSlot = slot; const sq = new Set(prog.squad[TEAMS[0].id] || []);
-  const role = slot == null ? null : FORMATION[slot].role;
+  const role = slot == null ? null : curForm().s[slot].r;
   let list = prog.coll.filter((c) => !sq.has(c.uid));
   if (role === 'G') list = list.filter((c) => c.role === 'G'); else if (role) list = list.filter((c) => c.role !== 'G');
   list.sort((a, b) => b.ovr - a.ovr);
   const orig = slot != null ? `<div class="cl-item" data-u="orig"><b>↩ Jucătorul original</b><small>${findClub(TEAMS[0].id).club.xi[slot].split(',')[0]}</small></div>` : '';
-  $('clTitle').textContent = slot == null ? '🗂 Colecția mea (' + prog.coll.length + ' carduri)' : '🔄 Alege cine intră ca ' + POS_FULL[SLOT_EN[slot]] + ' (' + SLOT_EN[slot] + ')';
+  $('clTitle').textContent = slot == null ? '🗂 Colecția mea (' + prog.coll.length + ' carduri)' : '🔄 Alege cine intră ca ' + POS_FULL[curForm().s[slot].pos] + ' (' + curForm().s[slot].pos + ')';
   $('clGrid').innerHTML = orig + (list.length ? list.map((c) => { const d = cardD(c); return d ? `<div class="cl-item" data-u="${c.uid}">${cardHTML(d, c.role).replace('class="card ', 'class="card cl-card ')}${c.academy ? '<small>academie · bun pentru training</small>' : ''}</div>` : ''; }).join('') : '<p>Nu ai încă alte carduri. Cumpără pachete din 🛒 Shop sau câștigă meciuri!</p>');
   $('collPanel').classList.remove('hidden');
 }
@@ -2592,7 +2634,7 @@ function packRot() {
   const el = (Date.now() - ROT_START) / 864e5, n = Math.floor(el / ROT_DAYS);
   return Object.assign({ left: Math.max(1, Math.ceil(ROT_DAYS - (el - n * ROT_DAYS))) }, PACK_ROT[((n % PACK_ROT.length) + PACK_ROT.length) % PACK_ROT.length]);
 }
-const ROT_GEMS = 6000, ROT_COINS = 18000;
+const ROT_COINS = 18000; let ROT_GEMS = 3500;   // Pachetul Romaniei: 5.000
 function rotCard() {
   const r = packRot(), lo = 80, hi = Math.max(packCap(), 95);
   const pool = cardPool().filter((p) => p.ovr >= lo && p.ovr <= hi && (r.rom ? isRomanian(p) : r.clubs ? r.clubs.includes(p.club) : r.countries.includes(p.country.id)));
@@ -2601,6 +2643,7 @@ function rotCard() {
   const c = addToCollection(p); openPlayerReveal(p.country, p.club, cardD(c), p.role);
 }
 function buyRot(coins) {
+  ROT_GEMS = packRot().rom ? 5000 : 3500;
   if (coins ? prog.coins < ROT_COINS : prog.gems < ROT_GEMS) return toast('Îți mai trebuie ' + (coins ? (ROT_COINS - prog.coins).toLocaleString('ro-RO') + ' 🪙' : (ROT_GEMS - prog.gems).toLocaleString('ro-RO') + ' 💎'), 3);
   if (coins) prog.coins -= ROT_COINS; else prog.gems -= ROT_GEMS;
   saveProg(); updateGems(); rotCard();
@@ -2657,7 +2700,7 @@ $('romPanel').addEventListener('click', (e) => {
   if (e.target.closest('#rmPack')) buyRot(false);
   if (e.target.closest('#rmBack')) { $('romPanel').classList.add('hidden'); showHome(); }
 });
-$('hmRom').addEventListener('click', openRom);function openShop() { renderDayPack(); const r = packRot(); $('spRotT').textContent = r.ic + ' ' + r.n; $('csRotT').textContent = r.ic + ' ' + r.n; document.querySelectorAll('.rot-left').forEach((el) => { el.textContent = 'se schimbă în ' + r.left + (r.left === 1 ? ' zi' : ' zile'); }); $('shopPanel').classList.remove('hidden'); updateGems(); $('spCount').textContent = prog.coll.length + ' carduri'; $('spRange').textContent = 'un jucător adevărat, nota 80–' + packCap(); }
+$('hmRom').addEventListener('click', openRom);function openShop() { renderDayPack(); const r = packRot(); ROT_GEMS = r.rom ? 5000 : 3500; $('spRot').querySelector('.pr').textContent = ROT_GEMS.toLocaleString('ro-RO') + ' 💎'; $('spPlayer').querySelector('.pr').textContent = PLAYER_PACK_PRICE.toLocaleString('ro-RO') + ' 💎'; $('spRotT').textContent = r.ic + ' ' + r.n; $('csRotT').textContent = r.ic + ' ' + r.n; document.querySelectorAll('.rot-left').forEach((el) => { el.textContent = 'se schimbă în ' + r.left + (r.left === 1 ? ' zi' : ' zile'); }); $('shopPanel').classList.remove('hidden'); updateGems(); $('spCount').textContent = prog.coll.length + ' carduri'; $('spRange').textContent = 'un jucător adevărat, nota 80–' + packCap(); }
 $('spPlayer').addEventListener('click', buyPlayerPack);
 $('spTeams').addEventListener('click', () => { $('shopPanel').classList.add('hidden'); openPacks(); });
 $('spColl').addEventListener('click', () => openCollection(null));
@@ -2728,16 +2771,19 @@ function poNext() {                                       // 1) steagul tarii  2
   poStep++; if (poStep < 3) poTimer = setTimeout(poNext, 2300);
 }
 $('packOpen').addEventListener('click', () => poNext());
-function poNextPlayer() {                                 // pachet de jucator: steag + club -> cardul -> adaugat in colectie
+function poNextPlayer() {                                 // pachet de jucator: tara -> pozitia -> echipa -> jucatorul -> adaugat
   const { country, club, d, role } = poData, st = $('poStage'), ovr = cardOvr(d, role), gold = ovr >= GOLD_FROM;
   $('packOpen').classList.toggle('gold', gold); $('packOpen').classList.toggle('silver', !gold);   // aur pentru 93+, argint pentru restul
-  if (poStep === 0) st.innerHTML = `<div class="po-flag">${country.flag}</div><div class="po-name">${club.name.toUpperCase()}</div>`;
-  else if (poStep === 1) { st.innerHTML = '<div class="po-tier">' + (gold ? '✨ CARD DE AUR ✨' : '🥈 Card de argint') + '</div><div class="po-card' + (gold ? ' shine' : '') + '">' + cardHTML(d, role, true) + '</div>'; sfx.goal(); if (gold) { confetti(0, 0); setTimeout(() => sfx.goal(), 600); } }
-  else if (poStep === 2) st.innerHTML = `<div class="po-team"><h2>${d.name} · ${cardOvr(d, role)}</h2><p>✅ Adăugat în colecție! Ca să-l pui în echipă: atinge un card pe ecranul principal → 🔄 Înlocuiește</p></div>`;
+  const ab = POS_RO[role];
+  if (poStep === 0) st.innerHTML = `<div class="po-flag">${country.flag}</div><div class="po-name">${country.name.toUpperCase()}</div>`;
+  else if (poStep === 1) st.innerHTML = `<div class="po-pos">${ab}</div><div class="po-name">${POS_FULL[ab].toUpperCase()}</div>`;
+  else if (poStep === 2) { const t = buildTeam(club); st.innerHTML = `<div class="po-team"><i class="badge" style="${badgeCss(t)}"></i><h2>${club.name}</h2></div>`; }
+  else if (poStep === 3) { st.innerHTML = '<div class="po-tier">' + (gold ? '✨ CARD DE AUR ✨' : '🥈 Card de argint') + '</div><div class="po-card' + (gold ? ' shine' : '') + '">' + cardHTML(d, role, true) + '</div>'; sfx.goal(); if (gold) { confetti(0, 0); setTimeout(() => sfx.goal(), 600); } }
+  else if (poStep === 4) st.innerHTML = `<div class="po-team"><h2>${d.name} · ${cardOvr(d, role)}</h2><p>✅ Adăugat în colecție! Ca să-l pui în echipă: atinge un card pe ecranul principal → 🔄 Înlocuiește</p></div>`;
   else { $('packOpen').classList.add('hidden'); $('packOpen').classList.remove('gold', 'silver'); if (!$('shopPanel').classList.contains('hidden')) openShop(); return; }
-  poStep++; if (poStep < 3) poTimer = setTimeout(poNext, 2300);
+  if (poStep < 3) sfx.kick(0.25);
+  poStep++; if (poStep < 5) poTimer = setTimeout(poNext, poStep <= 3 ? 1600 : 2300);
 }
-
 // ---------- sezoane lunare: in fiecare luna un sezon nou, cu tema lui, 3 jocuri, jetoane si premii ----------
 // Jocurile sunt mereu aceleasi 3 tipuri (tinte la lovituri libere, slalom, penalty cu portar mai bun), dar cu tema lunii.
 const SEASONS = [
@@ -2868,7 +2914,9 @@ function applyClubs(ids) {
   TEAMS[0] = t0; TEAMS[1] = t1; clubIds = [a.club.id, b.club.id];
   world.setCrowdColors(t0.color, t1.color);               // suporterii poarta culorile echipelor
   myTeam = 0;                                             // tu esti mereu prima echipa aleasa
+  if (a.club.id === prog.myClub) formBonus(t0);                   // bonusul formatiei tale
   for (let t = 0; t < 2; t++) squad[t].forEach((p, i) => { substitute(p, TEAMS[t].players[i]); origD[allPlayers.indexOf(p)] = TEAMS[t].players[i]; });
+  applyForm();
   for (let t = 0; t < 2; t++) { $('t' + t).textContent = TEAMS[t].name; TEAM_CSS[t] = hex(TEAMS[t].color); bench[t] = TEAMS[t].bench.map((d) => ({ d, out: false })); }
   try { localStorage.setItem('fotbal_clubs', JSON.stringify(clubIds)); } catch (_) {}
   $('hmMine').innerHTML = `<i class="badge" style="${badgeCss(t0)}"></i>${t0.name}`;
@@ -3281,6 +3329,23 @@ if (new URLSearchParams(location.search).has('portshot')) setTimeout(() => {   /
   ds.forEach((d) => { PORTRAITS.clear(); const u = portrait(d); w.insertAdjacentHTML('beforeend', `<div style="text-align:center;color:#fff;font:11px sans-serif"><img src="${u}" style="width:140px;height:140px;background:#456;border-radius:8px"><br>${d.name}</div>`); });
   document.body.append(w);
 }, 500);
+if (new URLSearchParams(location.search).has('formtest')) {    // test: formatii
+  const res = [], saved = JSON.stringify(prog);
+  setTimeout(() => {
+    try {
+      prog.forms = ['4-3-3']; prog.form = '4-3-3'; prog.formWins = 9; prog.gems = 12000; applyClubs([prog.myClub, 'fcb']);
+      const before = TEAMS[0].players[9].sho;
+      startMatch(1); game.score = [1, 0]; endMatch(); res.push('dupa a 10-a victorie: formatii=' + prog.forms.join(','));
+      toMenu(); openForm(); $('fmList').querySelector('[data-f="4-4-2"]').click(); res.push('aleasa=' + prog.form + ' roluri=' + squad[0].map((p) => p.role).join('') + ' pozitie slot 7=' + $('hmPitch').querySelectorAll('.card')[7].querySelector('.c-pos').textContent);
+      $('fmList').querySelector('[data-f="3-4-3"]').click(); res.push('cumparat 3-4-3: gemuri=' + prog.gems + ' sut ' + before + '->' + TEAMS[0].players[9].sho);
+      startMatch(1); for (let i = 0; i < 300; i++) tick(1 / 60, 0); res.push('meci ok, stare=' + game.state);
+    } catch (e) { res.push('ERR ' + e.stack); }
+    prog = JSON.parse(saved); saveProg(); applyClubs(clubIds);
+    const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = res.join(' | '); document.body.append(pre);
+  }, 0);
+}
+if (new URLSearchParams(location.search).has('formshot')) setTimeout(() => { prog.forms = ['4-3-3', '4-4-2']; showHome(); openForm(); }, 0);
+if (new URLSearchParams(location.search).has('posshot')) setTimeout(() => { const p = pickWeighted(85, 90); openPlayerReveal(p.country, p.club, p.d, p.role); poNext(); clearTimeout(poTimer); }, 0);
 if (new URLSearchParams(location.search).has('ranktest')) {    // test: ligi, steluțe, protectoare, FC Champion
   const res = [], saved = JSON.stringify(prog);
   setTimeout(() => {

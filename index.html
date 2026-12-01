@@ -356,7 +356,17 @@
   .rm-xi { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin-top: 6px; } .rm-xi span { font-size: 10px; padding: 2px 6px; border-radius: 8px; background: rgba(252,209,22,.18); }
   .hm-rom { position: absolute; left: 250px; top: -46px; z-index: 3; cursor: pointer; font-weight: 900; font-size: 14px; padding: 6px 12px; border-radius: 12px; color: #fff; text-shadow: 0 1px 3px #000;
     background: linear-gradient(90deg, #002b7f 0 33%, #d9a800 33% 66%, #ce1126 66%); border: 2px solid #fff; box-shadow: 0 0 14px rgba(252,209,22,.7); animation: hmPulse 2s ease-in-out infinite; }
-  .hm-rom small { display: block; font-size: 10px; font-weight: 700; }  #trainPanel { position: fixed; inset: 0; background: rgba(6,12,20,.9); z-index: 47; display: flex; align-items: center; justify-content: center; text-align: center; overflow-y: auto; touch-action: pan-y; }
+  .hm-rom small { display: block; font-size: 10px; font-weight: 700; }  #formPanel { position: fixed; inset: 0; z-index: 48; display: flex; flex-direction: column; gap: 10px; padding: 10px calc(14px + env(safe-area-inset-right)) 10px calc(14px + env(safe-area-inset-left)); box-sizing: border-box; overflow-y: auto; touch-action: pan-y; background: radial-gradient(ellipse at top, #1d4a2c, #06120a 70%); }
+  .fm-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .fm-item { cursor: pointer; text-align: center; padding: 8px; border-radius: 14px; background: rgba(255,255,255,.07); border: 2px solid rgba(255,255,255,.2); }
+  .fm-item.on { border-color: #7ed321; box-shadow: 0 0 14px rgba(126,211,33,.5); } .fm-item.lock { opacity: .75; }
+  .fm-item b { display: block; font-size: 20px; } .fm-item small { display: block; opacity: .8; }
+  .fm-bt { display: block; color: #ffd34d; font-weight: 800; font-size: 12px; margin: 2px 0; } .fm-act { display: inline-block; margin-top: 4px; font-weight: 900; padding: 3px 10px; border-radius: 10px; background: #8fe9ff; color: #0b1e44; }
+  .fm-pitch { position: relative; height: 74px; margin: 0 auto 4px; max-width: 120px; border-radius: 8px; background: linear-gradient(#2e8b3a, #237030); border: 1px solid rgba(255,255,255,.5); }
+  .fm-pitch i { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #fff; } .fm-pitch i.G { background: #ffd34d; } .fm-pitch i.A { background: #ff6b5a; } .fm-pitch i.D { background: #8fe9ff; }
+  .hm-form { position: absolute; right: 8px; bottom: 8px; z-index: 2; cursor: pointer; font-weight: 900; font-size: 12px; padding: 5px 10px; border-radius: 10px; background: rgba(8,20,12,.75); border: 2px solid #ffd34d; color: #ffd34d; }
+  .po-pos { font-size: 110px; font-weight: 900; color: #ffd34d; text-shadow: 0 4px 20px rgba(0,0,0,.6); line-height: 1; }
+  body.touch .po-pos { font-size: 70px; } body.touch .fm-pitch { height: 54px; } body.touch .fm-item b { font-size: 16px; }  #trainPanel { position: fixed; inset: 0; background: rgba(6,12,20,.9); z-index: 47; display: flex; align-items: center; justify-content: center; text-align: center; overflow-y: auto; touch-action: pan-y; }
   #trainPanel .box { padding: 14px 24px; max-width: 680px; } #trainPanel h1 { margin: 0 0 8px; font-size: 32px; }
   #trResult { font-size: 20px; font-weight: 700; color: #ffd84a; min-height: 24px; margin: 4px 0 14px; } #trBest { opacity: .8; margin: 0 0 16px; }
   .tr-opts { flex-wrap: wrap; } .tr-play { border-color: #4cd964 !important; background: rgba(76,217,100,.18); }
@@ -401,7 +411,7 @@
   <div class="box">
     <h1>⚙️ Setări</h1>
     <div class="opts"><div class="opt" id="setBack">◀ Înapoi la echipă</div></div>
-    <p class="sub">Albaștrii vs. Roșiii · 90 de minute · prelungiri · penalty-uri · <b style="color:#ffd84a">versiunea 64</b></p>
+    <p class="sub">Albaștrii vs. Roșiii · 90 de minute · prelungiri · penalty-uri · <b style="color:#ffd84a">versiunea 65</b></p>
     <div class="opts menu-opts">
       <div class="opt" data-mode="1"><kbd class="keysOnly">1</kbd> <span class="keysOnly">Un jucător (contra calculatorului)</span><span class="touchOnly">▶ Joacă</span></div>
       <div class="opt keysOnly" data-mode="2"><kbd>2</kbd> Doi jucători</div>
@@ -482,9 +492,12 @@
   <div class="pk-top"><b class="pk-title">🇷🇴 Ziua României</b><span class="wp-end" id="rmInfo"></span><div class="hm-btn pk-done" id="rmBack">◀ Înapoi</div></div>
   <div class="rm-row">
     <div class="rm-card" id="rmPlay"><span class="ic">⚔️</span><b>Joacă contra Echipei României</b><small>echipa ta contra celor mai buni români din toate timpurile</small><div class="rm-xi" id="rmXI"></div></div>
-    <div class="rm-card rm-pack" id="rmPack"><span class="ic">🃏</span><b>Pachetul României</b><small>legende și jucători români, nota 80–95</small><span class="pr">6.000 💎</span></div>
+    <div class="rm-card rm-pack" id="rmPack"><span class="ic">🃏</span><b>Pachetul României</b><small>legende și jucători români, nota 80–95</small><span class="pr">5.000 💎</span></div>
   </div>
   <div class="wp-track" id="rmTrack"></div>
+</div><div id="formPanel" class="hidden">
+  <div class="pk-top"><b class="pk-title">📋 Formații</b><span class="wp-end" id="fmInfo"></span><div class="hm-btn pk-done" id="fmBack">◀ Înapoi</div></div>
+  <div class="fm-list" id="fmList"></div>
 </div><div id="goalCard" class="hidden"></div>
 <div id="nameModal" class="hidden"><div class="gm-box"><div class="gm-ic">👤</div><h2>Alege-ți o poreclă</h2><p class="nm-hint">Așa te găsesc prietenii la jocul online. Nu folosi numele tău adevărat complet.</p><input id="nameInput" maxlength="16" placeholder="ex: Leul10" autocomplete="off"><div class="up-btn" id="nameOk">✔ Gata</div></div></div>
 <div id="scanBox" class="hidden"><video id="scanVideo" playsinline muted></video><div class="sc-frame"></div><div class="hm-btn" id="scanClose">✖ Închide</div></div>
@@ -495,7 +508,7 @@
     <div class="sp-item sp-day" id="spDay"><span class="fl">☀️</span><b>Pachetul zilei</b><small id="spDayS">o dată pe zi · jucători 85–89</small><span class="pr">1.000 💎</span></div>
     <div class="sp-item sp-goldpk" id="spGoldPk"><span class="fl">🌟</span><b>Pachet auriu</b><small>sigur un jucător auriu (93+)</small><span class="pr">20.000 💎</span></div>
     <div class="sp-item sp-gold" id="spPlayer"><span class="fl">🃏</span><b>Pachet de jucători</b><small id="spRange">un jucător adevărat, nota 80–95</small><span class="pr">5.000 💎</span></div>
-    <div class="sp-item" id="spTeams"><span class="fl">🎁</span><b>Pachete de echipe</b><small>deblochează o echipă nouă</small><span class="pr">de la 4.000 💎</span></div>
+    <div class="sp-item" id="spTeams"><span class="fl">🎁</span><b>Pachete de echipe</b><small>deblochează o echipă nouă</small><span class="pr">3.500 💎</span></div>
     <div class="sp-item sp-sell" id="spSell"><span class="fl">💰</span><b>Vinde jucători</b><small>pe cei de care nu ai nevoie</small><span class="pr">vezi prețurile</span></div>
     <div class="sp-item sp-blue" id="spColl"><span class="fl">🗂</span><b>Colecția mea</b><small id="spCount"></small><span class="pr">vezi cardurile</span></div>
   </div>
