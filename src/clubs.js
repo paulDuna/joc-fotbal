@@ -17,8 +17,8 @@ export const COUNTRIES = [
   { id: 'es', name: 'Spania', flag: '🇪🇸', clubs: [
     { id: 'rma', name: 'Real Madrid', short: 'RMA', kit: [0xf4f4f4, 0xf4f4f4, 0xf4f4f4, 0x2b2b2b], away: [0x1b2440, 0x1b2440, 0x1b2440, 0x2b2b2b],
       xi: ['Courtois,1,48,25,72,40,90,0,3a2a1c,,1', 'Alexander-Arnold,12,78,74,90,82,74,0', 'Militão,3,82,45,68,64,86,1,,buzz', 'Huijsen,24,74,45,78,70,84,0', 'Carreras,18,84,55,76,78,79,0',
-        'Valverde,8,88,84,84,84,80,0,6b4a2a,,1', 'Tchouaméni,14,74,72,82,78,85,2,,buzz', 'Bellingham,5,80,86,86,88,78,1,,buzz', 'Rodrygo,11,88,82,82,88,40,2', 'Mbappé,10,97,93,82,92,36,2,,bald', 'Vinícius,7,95,86,81,93,30,2,,afro'],
-      bench: ['Lunin,13,46,22,66,38,82,0', 'Rüdiger,22,82,50,70,64,87,2,,buzz,1', 'Güler,15,74,84,88,88,50,0', 'Camavinga,6,84,68,80,84,80,2,,afro', 'Endrick,16,86,82,70,82,30,1']},
+        'Valverde,8,88,84,84,84,80,0,6b4a2a,,1', 'Tchouaméni,14,74,72,82,78,85,2,,buzz', 'Bellingham,5,80,86,86,88,78,1,,buzz', 'Yan Diomande,11,92,80,76,88,35,2,,buzz', 'Mbappé,10,97,93,82,92,36,2,,bald', 'Vinícius,7,95,86,81,93,30,2,,afro'],
+      bench: ['Lunin,13,46,22,66,38,82,0', 'Rüdiger,22,82,50,70,64,87,2,,buzz,1', 'Güler,15,74,84,88,88,50,0', 'Camavinga,6,84,68,80,84,80,2,,afro', 'Endrick,16,86,82,70,82,30,1', 'Rodrygo,11,88,82,82,88,40,2']},
     { id: 'fcb', name: 'FC Barcelona', short: 'FCB', kit: [0xa50044, 0x1d3f8f, 0xa50044, 0xf2c200], away: [0xf3e9c6, 0xf3e9c6, 0xf3e9c6, 0x2bb673],
       xi: ['Joan García,13,50,22,74,42,85,0', 'Koundé,23,85,50,76,76,85,2,,afro', 'Cubarsí,2,72,40,82,72,83,0', 'Eric García,24,66,48,80,70,80,0', 'Balde,3,92,58,74,80,76,2',
         'Pedri,8,74,74,90,90,68,0', 'De Jong,21,76,70,88,86,78,0,c9a060', 'Fermín López,16,80,80,78,82,62,0', 'Lamine Yamal,10,88,84,86,93,35,1,,afro', 'Lewandowski,9,74,92,80,84,40,0,6b4a2a', 'Raphinha,11,88,86,80,86,48,1,,,1'],
