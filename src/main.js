@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 63;
+const BUILD = 64;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -2026,7 +2026,9 @@ $('netGo').addEventListener('click', () => netJoin($('netInput').value.trim()));
 $('netBack').addEventListener('click', () => { netClose(); showNetPanel(false); });
 
 // ---------- ecranul principal: echipa ta pe teren, din carduri, si butonul mare JOACA ----------
-const POS_RO = { G: 'POR', D: 'FUN', M: 'MIJ', A: 'ATA' };
+const POS_RO = { G: 'GK', D: 'CB', M: 'CM', A: 'ST' };                    // pozitiile in engleza
+const SLOT_EN = ['GK', 'RB', 'CB', 'CB', 'LB', 'CM', 'CDM', 'CM', 'RW', 'ST', 'LW'];   // pe fiecare loc din formatie
+const POS_FULL = { GK: 'Goalkeeper', RB: 'Right Back', CB: 'Centre Back', LB: 'Left Back', CDM: 'Defensive Midfielder', CM: 'Central Midfielder', RW: 'Right Winger', ST: 'Striker', LW: 'Left Winger' };
 function cardOvr(d, role) {                               // nota jucatorului, dupa post
   const r = (x) => Math.round(x);
   if (role === 'G') return r(d.def * 0.85 + d.pas * 0.15);
@@ -2124,17 +2126,17 @@ function portrait(d) {
     if (d.b) { g.filter = 'blur(1.5px)'; g.fillStyle = hr(0) + 'e0'; g.beginPath(); g.moveTo(cx - 18, 145); g.quadraticCurveTo(cx, 134, cx + 18, 145); g.quadraticCurveTo(cx, 140, cx - 18, 145); g.fill(); g.filter = 'none'; }
     const url = cv.toDataURL('image/png'); PORTRAITS.set(key, url); return url;
   } catch (_) { PORTRAITS.set(key, ''); return ''; }
-}function cardHTML(d, role, big) {
+}function cardHTML(d, role, big, slot) {
   const o = cardOvr(d, role), skin = hex(SKIN[d.t] ?? SKIN[0]), hair = d.s === 'bald' ? 'transparent' : hex(d.h ?? 0x18120e);
-  const stats = big ? `<div class="c-stats"><span><b>${d.spd}</b>VIT</span><span><b>${d.dri}</b>DRI</span><span><b>${d.sho}</b>ȘUT</span><span><b>${d.def}</b>${role === 'G' ? 'REF' : 'DEF'}</span><span><b>${d.pas}</b>PAS</span><span><b>${Math.round((d.spd + d.def) / 2)}</b>FIZ</span></div>` : '';
-  return `<div class="card ${d.winter ? 'sc-' + d.winter : cardTier(o)}">${d.lvl ? `<span class="c-lvl dl${d.lvl}">◆${d.lvl}</span>` : ''}${d.train ? `<span class="c-tr">🏋${d.train}</span>` : ''}<span class="c-ovr">${o}</span><span class="c-pos">${POS_RO[role]}</span>${(() => { const ph = portrait(d); return ph ? `<span class="c-av ph" style="background-image:url(${ph})"></span>` : `<span class="c-av" style="background:${skin}"><i style="background:${hair}"></i></span>`; })()}${stats}<span class="c-name">${d.name}</span></div>`;
+  const stats = big ? `<div class="c-stats"><span><b>${d.spd}</b>PAC</span><span><b>${d.dri}</b>DRI</span><span><b>${d.sho}</b>SHO</span><span><b>${d.def}</b>${role === 'G' ? 'REF' : 'DEF'}</span><span><b>${d.pas}</b>PAS</span><span><b>${Math.round((d.spd + d.def) / 2)}</b>PHY</span></div>` : '';
+  return `<div class="card ${d.winter ? 'sc-' + d.winter : cardTier(o)}">${d.lvl ? `<span class="c-lvl dl${d.lvl}">◆${d.lvl}</span>` : ''}${d.train ? `<span class="c-tr">🏋${d.train}</span>` : ''}<span class="c-ovr">${o}</span><span class="c-pos">${slot != null ? SLOT_EN[slot] : POS_RO[role]}</span>${(() => { const ph = portrait(d); return ph ? `<span class="c-av ph" style="background-image:url(${ph})"></span>` : `<span class="c-av" style="background:${skin}"><i style="background:${hair}"></i></span>`; })()}${stats}<span class="c-name">${d.name}</span></div>`;
 }
 function renderHome() {
   const team = squad[myTeam], pitch = $('hmPitch'); let sum = 0;
   pitch.innerHTML = team.map((p, i) => {
     const f = FORMATION[i], top = 86 - (f.x + 50) / 66 * 72, left = 50 + f.z / 30 * 38;
     sum += cardOvr(p.d, p.role);
-    return cardHTML(p.d, p.role).replace('class="card ', `data-i="${i}" style="left:${left}%;top:${top}%" class="card `);
+    return cardHTML(p.d, p.role, false, i).replace('class="card ', `data-i="${i}" style="left:${left}%;top:${top}%" class="card `);
   }).join('');
   const mine = TEAMS[0].id === prog.myClub;
   $('hmOvr').textContent = (mine ? '⭐ Echipa mea ' : '👕 Echipă ') + Math.round(sum / team.length);
@@ -2151,7 +2153,7 @@ function showHome() {
 function showCardBig(i) {                                 // cardul mare, cu nivel si butonul de imbunatatire
   const p = squad[myTeam][i], d = p.d, lv = d.lvl || 0, max = lv >= UPG_COST.length;
   const pips = UPG_COST.map((_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('');
-  $('hmCard').innerHTML = `<div class="up-wrap">${cardHTML(d, p.role, true)}<div class="up-side"><b>${d.name}</b><div class="up-pips">${pips}</div><span>Nivel ${lv} / ${UPG_COST.length}</span>
+  $('hmCard').innerHTML = `<div class="up-wrap">${cardHTML(d, p.role, true, i)}<div class="up-side"><b>${d.name}</b><small class="up-pos">${POS_FULL[SLOT_EN[i]]}</small><div class="up-pips">${pips}</div><span>Nivel ${lv} / ${UPG_COST.length}</span>
     ${max ? '<div class="up-max">⭐ Nivel maxim</div>' : `<div class="up-btn" data-i="${i}">⬆ Îmbunătățește<br><small><i class="orb"></i> ${UPG_COST[lv]} · ai ${prog.orbs}</small></div>`}
     <small class="up-hint">Fiecare nivel: +${UPG_STEP} la toate statisticile</small>
     <div class="up-row"><div class="up-btn2 tr-btn" data-i="${i}">🏋 Training ${d.train || 0}/${TRAIN_MAX}<br><small>${(d.train || 0) >= TRAIN_MAX ? 'maxim' : 'costă ' + trainCost(d.train || 0) + ' · ai ' + youthCount()}</small></div><div class="up-btn2 rp-btn" data-i="${i}">🔄 Înlocuiește<br><small>din colecție</small></div></div></div></div><p class="up-close">Atinge în afară ca să închizi</p>`;
@@ -2553,7 +2555,7 @@ function sellCard(el) {
   if (role === 'G') list = list.filter((c) => c.role === 'G'); else if (role) list = list.filter((c) => c.role !== 'G');
   list.sort((a, b) => b.ovr - a.ovr);
   const orig = slot != null ? `<div class="cl-item" data-u="orig"><b>↩ Jucătorul original</b><small>${findClub(TEAMS[0].id).club.xi[slot].split(',')[0]}</small></div>` : '';
-  $('clTitle').textContent = slot == null ? '🗂 Colecția mea (' + prog.coll.length + ' carduri)' : '🔄 Alege cine intră ca ' + POS_RO[role];
+  $('clTitle').textContent = slot == null ? '🗂 Colecția mea (' + prog.coll.length + ' carduri)' : '🔄 Alege cine intră ca ' + POS_FULL[SLOT_EN[slot]] + ' (' + SLOT_EN[slot] + ')';
   $('clGrid').innerHTML = orig + (list.length ? list.map((c) => { const d = cardD(c); return d ? `<div class="cl-item" data-u="${c.uid}">${cardHTML(d, c.role).replace('class="card ', 'class="card cl-card ')}${c.academy ? '<small>academie · bun pentru training</small>' : ''}</div>` : ''; }).join('') : '<p>Nu ai încă alte carduri. Cumpără pachete din 🛒 Shop sau câștigă meciuri!</p>');
   $('collPanel').classList.remove('hidden');
 }
