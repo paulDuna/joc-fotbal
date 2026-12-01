@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 61;
+const BUILD = 62;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -78,7 +78,7 @@ const DIFF = [
   { spd: 1.0, tackle: 1.35, gk: 1.12, shot: 0.8 },       // greu
 ];
 const DIFF_BASE = { spd: 1, tackle: 1, gk: 1, shot: 1 };
-const dk = (p) => (game.mode === 1 && humans.length && p.team !== humans[0].team ? DIFF[game.rank ? game.rankDiff : game.diff] : DIFF_BASE);   // dificultatea se aplica echipei calculatorului
+const dk = (p) => (game.mode === 1 && humans.length && p.team !== humans[0].team ? DIFF[game.rank || game.rom ? game.rankDiff : game.diff] : DIFF_BASE);   // dificultatea se aplica echipei calculatorului
 const rec = [];                                                         // ultimele secunde, pentru reluare
 const TGT = [0, 1].map(() => {                                          // inel alb: cui ii merge pasa
   const m = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.9, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false }));
@@ -446,7 +446,7 @@ function updateScore() {
 
 // ---------- flux meci ----------
 function startMatch(mode, online) {
-  game.rank = rankPending; rankPending = null;              // meci din JOACĂ (Versus / Head-to-Head) sau meci obisnuit
+  game.rank = rankPending; rankPending = null; game.rom = romPending; romPending = false;              // meci din JOACĂ (Versus / Head-to-Head) sau meci obisnuit
   game.mode = mode; game.half = 1; game.time = 0; game.score = [0, 0]; game.next = null; game.pens = null; newPeriod(); updateScore();
   humans.length = 0;
   for (let i = 0; i < mode; i++) {
@@ -1284,6 +1284,7 @@ function endMatch() {
     if (game.rank) rk = rankResult(game.rank, won);
     const cn = won ? (game.rank === 'h2h' ? 700 : game.rank ? 400 : 200) : game.rank ? 100 : 0;   // bani pentru meci
     if (won) dailyAdd('win');
+    if (game.rom && game.mode === 1) { if (won) { prog.romEv.wins++; saveProg(); } rk += won ? '\n🇷🇴 Ai învins Echipa României! (' + prog.romEv.wins + ' victorii) · vezi premiile la Ziua României' : '\n🇷🇴 România a câștigat de data asta. Mai încearcă!'; }
     if (cn) { prog.coins += cn; saveProg(); rk += '\n🪙 +' + cn + ' bani'; }
   }
   showMsg('Final: ' + a + ' - ' + b + extra + '\n' + w + '\n' + statLine() + (isTouch ? '\nAtinge ecranul = meniu' : '\nEnter = meniu'), 1e9);
@@ -2081,7 +2082,8 @@ function renderHome() {
 function showHome() {
   game.state = 'menu'; $('menu').classList.add('hidden'); $('hmCard').classList.add('hidden');
   renderHome(); updateGems(); renderName(); $('home').classList.remove('hidden'); if (homeReady) setTimeout(checkMonthGift, 400);
-  rankPending = null; if (prog.champGift > 0) setTimeout(giveChampGift, 700);
+  rankPending = null; romPending = false; if (prog.champGift > 0) setTimeout(giveChampGift, 700);
+  $('hmRom').classList.toggle('hidden', !ROM_EVENT); if (ROM_EVENT) $('hmRomSub').textContent = 'încă ' + romDaysLeft() + ' zile · 🏆 ' + prog.romEv.wins + ' · ▶';
   $('hmSeason').classList.remove('hidden'); $('hmSeasonT').textContent = S.ic + ' ' + S.name.toUpperCase(); $('hmSeasonSub').textContent = SEASON_END + ' · ' + S.tok + ' ' + prog.snow + ' · ▶';
   $('hmSeason').style.background = 'linear-gradient(135deg, ' + S.bg[0] + ', ' + S.bg[1] + ')';
 }
@@ -2523,13 +2525,14 @@ const PACK_ROT = [
 ];
 const ROT_DAYS = 14, ROT_START = Date.UTC(2026, 10, 23);
 function packRot() {
+  if (ROM_EVENT) return { ic: '🇷🇴', n: 'Legendele României', rom: true, left: romDaysLeft() };   // de Ziua României: pachetul cu români
   const el = (Date.now() - ROT_START) / 864e5, n = Math.floor(el / ROT_DAYS);
   return Object.assign({ left: Math.max(1, Math.ceil(ROT_DAYS - (el - n * ROT_DAYS))) }, PACK_ROT[((n % PACK_ROT.length) + PACK_ROT.length) % PACK_ROT.length]);
 }
 const ROT_GEMS = 6000, ROT_COINS = 18000;
 function rotCard() {
   const r = packRot(), lo = 80, hi = Math.max(packCap(), 95);
-  const pool = cardPool().filter((p) => p.ovr >= lo && p.ovr <= hi && (r.clubs ? r.clubs.includes(p.club) : r.countries.includes(p.country.id)));
+  const pool = cardPool().filter((p) => p.ovr >= lo && p.ovr <= hi && (r.rom ? isRomanian(p) : r.clubs ? r.clubs.includes(p.club) : r.countries.includes(p.country.id)));
   const w = pool.map((p) => Math.exp(-(p.ovr - lo) / 3.5)), sum = w.reduce((a, b) => a + b, 0);
   let x = Math.random() * sum, p = pool[pool.length - 1]; for (let i = 0; i < pool.length; i++) { x -= w[i]; if (x <= 0) { p = pool[i]; break; } }
   const c = addToCollection(p); openPlayerReveal(p.country, p.club, cardD(c), p.role);
@@ -2556,7 +2559,42 @@ $('spGoldPk').addEventListener('click', () => {
   const p = pickWeighted(GOLD_FROM, Math.max(packCap(), GOLD_FROM)), c = addToCollection(p);
   openPlayerReveal(p.country, p.club, cardD(c), p.role);
 });$('spRot').addEventListener('click', () => buyRot(false));
-$('csRot').addEventListener('click', () => buyRot(true));function openShop() { renderDayPack(); const r = packRot(); $('spRotT').textContent = r.ic + ' ' + r.n; $('csRotT').textContent = r.ic + ' ' + r.n; document.querySelectorAll('.rot-left').forEach((el) => { el.textContent = 'se schimbă în ' + r.left + (r.left === 1 ? ' zi' : ' zile'); }); $('shopPanel').classList.remove('hidden'); updateGems(); $('spCount').textContent = prog.coll.length + ' carduri'; $('spRange').textContent = 'un jucător adevărat, nota 80–' + packCap(); }
+$('csRot').addEventListener('click', () => buyRot(true));// ---------- EVENIMENT: Ziua României (1 - 21 decembrie): meciuri contra Echipei României + pachetul României ----------
+const ROM_END = Date.UTC(2026, 11, 22);
+const ROM_EVENT = new URLSearchParams(location.search).get('event') === 'ro' || (Date.now() >= Date.UTC(2026, 11, 1) - 3 * 3600e3 && Date.now() < ROM_END);
+const ROM_NAMES = new Set(['Hagi', 'Mutu', 'Duckadam', 'Stelea', 'Prunea', 'Man']);
+const isRomanian = (p) => ['legro', 'fcsb', 'ucv', 'cfr'].includes(p.club) || ((p.club === 'legw' || p.club === 'psv') && ROM_NAMES.has(p.d.name));
+const romDaysLeft = () => Math.max(1, Math.ceil((ROM_END - Date.now()) / 864e5));
+if (!prog.romEv || prog.romEv.y !== 2026) prog.romEv = { y: 2026, wins: 0, got: [] };
+let romPending = false;
+const ROM_PRIZES = [
+  { at: 1, name: '2.000 🪙', give: () => addCoins(2000, 'Ziua României') },
+  { at: 3, name: 'Pachetul României gratis', give: () => rotCard() },
+  { at: 5, name: '3.000 💎', give: () => addGems(3000, 'Ziua României') },
+  { at: 8, name: 'Cardul lui Hagi 🇷🇴', give: () => { const p = cardPool().find((x) => x.club === 'legro' && x.d.name === 'Hagi'); const c = addToCollection(p); openPlayerReveal(p.country, p.club, cardD(c), p.role); } },
+];
+function openRom() { renderRom(); $('romPanel').classList.remove('hidden'); }
+function renderRom() {
+  const e = prog.romEv;
+  $('rmInfo').textContent = '🏆 ' + e.wins + ' victorii contra României · ⏳ încă ' + romDaysLeft() + ' zile';
+  $('rmTrack').innerHTML = ROM_PRIZES.map((p, i) => {
+    const got = e.got.includes(i), ready = !got && e.wins >= p.at;
+    return `<div class="wp-ms${got ? ' got' : ''}${ready ? ' ready' : ''}"><b>${p.at} ${p.at === 1 ? 'victorie' : 'victorii'} → ${p.name}</b><div class="bar"><i style="width:${Math.min(100, e.wins / p.at * 100)}%"></i></div>${got ? '✅ Primit' : ready ? `<span class="claim" data-p="${i}">🎁 Ia premiul</span>` : 'mai ai ' + (p.at - e.wins)}</div>`;
+  }).join('');
+  $('rmXI').innerHTML = buildTeam(findClub('rou').club).players.map((d) => `<span>${d.name}</span>`).join('');
+}
+$('romPanel').addEventListener('click', (e) => {
+  const c = e.target.closest('.claim');
+  if (c) { const i = +c.dataset.p, ev = prog.romEv; if (!ev.got.includes(i) && ev.wins >= ROM_PRIZES[i].at) { ev.got.push(i); saveProg(); ROM_PRIZES[i].give(); renderRom(); } return; }
+  if (e.target.closest('#rmPlay')) {
+    initAudio(); $('romPanel').classList.add('hidden');
+    applyClubs([prog.myClub, 'rou']); game.rankDiff = 1; romPending = true; goFullscreen(); startMatch(1);
+    setTimeout(() => toast('🇷🇴 ' + TEAMS[0].name + ' contra Echipei României!', 3), 600);
+  }
+  if (e.target.closest('#rmPack')) buyRot(false);
+  if (e.target.closest('#rmBack')) { $('romPanel').classList.add('hidden'); showHome(); }
+});
+$('hmRom').addEventListener('click', openRom);function openShop() { renderDayPack(); const r = packRot(); $('spRotT').textContent = r.ic + ' ' + r.n; $('csRotT').textContent = r.ic + ' ' + r.n; document.querySelectorAll('.rot-left').forEach((el) => { el.textContent = 'se schimbă în ' + r.left + (r.left === 1 ? ' zi' : ' zile'); }); $('shopPanel').classList.remove('hidden'); updateGems(); $('spCount').textContent = prog.coll.length + ' carduri'; $('spRange').textContent = 'un jucător adevărat, nota 80–' + packCap(); }
 $('spPlayer').addEventListener('click', buyPlayerPack);
 $('spTeams').addEventListener('click', () => { $('shopPanel').classList.add('hidden'); openPacks(); });
 $('spColl').addEventListener('click', () => openCollection(null));
@@ -3157,6 +3195,23 @@ if (new URLSearchParams(location.search).has('t58test')) {     // test v58: prem
     const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = res.join(' | '); document.body.append(pre);
   }, 0);
 }
+if (new URLSearchParams(location.search).has('romtest')) {     // test: Ziua Romaniei
+  const res = [], saved = JSON.stringify(prog);
+  setTimeout(() => {
+    try {
+      prog.romEv = { y: 2026, wins: 0, got: [] }; showHome();
+      res.push('eveniment=' + ROM_EVENT + ' banner=' + !$('hmRom').classList.contains('hidden') + ' pachet=' + packRot().n);
+      openRom(); res.push('XI: ' + $('rmXI').textContent.slice(0, 80));
+      $('rmPlay').click(); res.push('meci: ' + TEAMS[0].name + ' vs ' + TEAMS[1].name + ' rom=' + game.rom + ' dif=' + game.rankDiff);
+      game.score = [2, 1]; endMatch(); res.push('final: ' + $('msg').textContent.split('\n').slice(-2).join(' / '));
+      toMenu(); openRom(); $('rmTrack').querySelector('.claim').click(); res.push('premiu 1: bani=' + prog.coins);
+      const pool = cardPool().filter((p) => isRomanian(p) && p.ovr >= 80 && p.ovr <= 95); res.push('pachet Romania: ' + pool.length + ' jucatori: ' + pool.map((p) => p.d.name + ' ' + p.ovr).join(', '));
+    } catch (e) { res.push('ERR ' + e.stack); }
+    prog = JSON.parse(saved); saveProg();
+    const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = res.join(' | '); document.body.append(pre);
+  }, 0);
+}
+if (new URLSearchParams(location.search).has('romshot')) setTimeout(() => { showHome(); openRom(); }, 0);
 if (new URLSearchParams(location.search).has('ranktest')) {    // test: ligi, steluțe, protectoare, FC Champion
   const res = [], saved = JSON.stringify(prog);
   setTimeout(() => {

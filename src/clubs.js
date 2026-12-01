@@ -261,8 +261,17 @@ export const COUNTRIES = [
   ]},
 ];
 
+// echipe pentru evenimente (nu apar la alegerea echipelor si nici in pachete)
+export const EVENT_COUNTRY = { id: 'ev', name: 'Eveniment', flag: '🇷🇴', clubs: [
+  { id: 'rou', name: 'Echipa României', short: 'ROU', kit: [0xfcd116, 0x002b7f, 0xce1126, 0x2bb673], away: [0x002b7f, 0xfcd116, 0x002b7f, 0x2bb673],
+    xi: ['Duckadam,1,46,20,64,40,88,0,,,1', 'Dan Petrescu,2,82,78,84,80,80,0', 'Belodedici,4,74,52,82,76,88,0', 'Gică Popescu,6,72,70,84,78,88,0', 'Chivu,3,78,72,82,76,86,0',
+      'Dorinel Munteanu,8,74,78,84,80,76,0', 'Man,27,84,74,72,82,36,0', 'Hagi,10,82,94,95,96,50,0,3a2a1c', 'Lăcătuș,7,90,82,78,86,40,0,3a2a1c', 'Mutu,10,84,90,84,90,40,0', 'Ilie Dumitrescu,11,86,86,84,88,40,0'],
+    bench: ['Stelea,12,46,20,62,38,84,0,,bald', 'Prunea,1,44,20,62,38,84,0', 'Lupescu,5,70,70,80,76,80,0', 'Cosmin Contra,2,90,74,80,80,80,0', 'Răducioiu,9,84,86,74,82,38,0', 'Viorel Moldovan,19,82,86,70,80,38,0',
+      'Bölöni,8,72,82,86,84,66,0,,,1', 'Olaru,27,70,76,78,76,62,0', 'Mitriță,28,78,76,76,80,36,0', 'Bîrligea,9,80,76,62,70,38,0', 'Bancu,11,76,60,74,70,68,0', 'Screciu,4,68,48,68,64,74,0'] },
+] };
 export function findClub(id) {
   for (const c of COUNTRIES) for (const k of c.clubs) if (k.id === id) return { country: c, club: k };
+  for (const k of EVENT_COUNTRY.clubs) if (k.id === id) return { country: EVENT_COUNTRY, club: k };
   return null;
 }
 const dist = (a, b) => Math.hypot(((a >> 16) & 255) - ((b >> 16) & 255), ((a >> 8) & 255) - ((b >> 8) & 255), (a & 255) - (b & 255));
