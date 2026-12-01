@@ -371,7 +371,9 @@
   .mk-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .mk-bar select { font-size: 14px; padding: 7px 6px; border-radius: 10px; border: 2px solid #4ae3ff; background: #0b1220; color: #fff; } .mk-bar .hm-btn { margin: 0; padding: 7px 12px; }
   .card.sc-ro { background: linear-gradient(90deg, #002b7f 0 33%, #fcd116 33% 66%, #ce1126 66%); color: #fff; text-shadow: 0 1px 3px #000; box-shadow: 0 0 14px rgba(252,209,22,.8); }
   .mk-bar input { flex: 1; min-width: 160px; max-width: 340px; font-size: 16px; padding: 8px 12px; border-radius: 10px; border: 2px solid #ffd34d; background: #0b1220; color: #fff; } .mk-bar b { color: #ffd34d; }
-  .sp-market { background: linear-gradient(160deg, #00b894, #00695c) !important; border-color: #7dffe0 !important; }  #trainPanel { position: fixed; inset: 0; background: rgba(6,12,20,.9); z-index: 47; display: flex; align-items: center; justify-content: center; text-align: center; overflow-y: auto; touch-action: pan-y; }
+  .sp-market { background: linear-gradient(160deg, #00b894, #00695c) !important; border-color: #7dffe0 !important; }  body > canvas { filter: contrast(1.07) saturate(0.88) brightness(1.02); }                       /* culori ca la televizor, nu de desen animat */
+  #vignette { position: fixed; inset: 0; pointer-events: none; z-index: 1; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 60%, rgba(0,0,0,.28) 100%); }
+  #trainPanel { position: fixed; inset: 0; background: rgba(6,12,20,.9); z-index: 47; display: flex; align-items: center; justify-content: center; text-align: center; overflow-y: auto; touch-action: pan-y; }
   #trainPanel .box { padding: 14px 24px; max-width: 680px; } #trainPanel h1 { margin: 0 0 8px; font-size: 32px; }
   #trResult { font-size: 20px; font-weight: 700; color: #ffd84a; min-height: 24px; margin: 4px 0 14px; } #trBest { opacity: .8; margin: 0 0 16px; }
   .tr-opts { flex-wrap: wrap; } .tr-play { border-color: #4cd964 !important; background: rgba(76,217,100,.18); }
@@ -416,7 +418,7 @@
   <div class="box">
     <h1>⚙️ Setări</h1>
     <div class="opts"><div class="opt" id="setBack">◀ Înapoi la echipă</div></div>
-    <p class="sub">Albaștrii vs. Roșiii · 90 de minute · prelungiri · penalty-uri · <b style="color:#ffd84a">versiunea 69</b></p>
+    <p class="sub">Albaștrii vs. Roșiii · 90 de minute · prelungiri · penalty-uri · <b style="color:#ffd84a">versiunea 70</b></p>
     <div class="opts menu-opts">
       <div class="opt" data-mode="1"><kbd class="keysOnly">1</kbd> <span class="keysOnly">Un jucător (contra calculatorului)</span><span class="touchOnly">▶ Joacă</span></div>
       <div class="opt keysOnly" data-mode="2"><kbd>2</kbd> Doi jucători</div>
@@ -451,6 +453,7 @@
   <div class="tb" id="bKeeper">🧤<br>IEȘIRE<br>PORTAR</div>
   <div class="tb" id="bTrick"><span class="atk">🌈<br>TRUC</span><span class="dfn">–</span></div>
 </div>
+<div id="vignette"></div>
 <div id="toast"></div>
 <div id="pauseBtn" class="hidden">⏸</div>
 <div id="teamBtn" class="hidden">👕</div>

@@ -18,7 +18,7 @@ function pitchTexture() {
     const N = 18;
     for (let i = 0; i < N; i++) {
       const x0 = i * W / N, gr = g.createLinearGradient(x0, 0, x0 + W / N, 0);
-      const c = i % 2 ? ['#1d5a20', '#205f23'] : ['#27682a', '#2a6c2d'];        // verde inchis, ca pe stadioanele mari
+      const c = i % 2 ? ['#2b5e22', '#2e6225'] : ['#36702b', '#39742e'];        // verde natural de gazon, dungi tunse discret
       gr.addColorStop(0, c[0]); gr.addColorStop(0.5, c[1]); gr.addColorStop(1, c[0]);
       g.fillStyle = gr; g.fillRect(x0, 0, W / N + 1, H);
     }
@@ -33,8 +33,14 @@ function pitchTexture() {
       gr.addColorStop(0, 'rgba(125,115,60,' + a + ')'); gr.addColorStop(1, 'rgba(125,115,60,0)');
       g.fillStyle = gr; g.fillRect(X(x) - rx * S, Z(z) - rx * S, rx * 2 * S, rx * 2 * S);
     };
+    // pete mari de culoare (iarba nu e niciodata perfect la fel peste tot)
+    for (let i = 0; i < 90; i++) {
+      const x = (Math.random() - 0.5) * 100, z = (Math.random() - 0.5) * 64, r = 3 + Math.random() * 9, gr = g.createRadialGradient(X(x), Z(z), 0, X(x), Z(z), r * S);
+      const col = Math.random() < 0.5 ? '20,45,10' : '110,120,50'; gr.addColorStop(0, 'rgba(' + col + ',0.07)'); gr.addColorStop(1, 'rgba(' + col + ',0)');
+      g.fillStyle = gr; g.fillRect(X(x) - r * S, Z(z) - r * S, r * 2 * S, r * 2 * S);
+    }
     wear(-50, 0, 5, 0.18); wear(50, 0, 5, 0.18); wear(-41.5, 0, 2.5, 0.12); wear(41.5, 0, 2.5, 0.12);   // putin uzat doar in fata portilor
-    g.strokeStyle = '#ffffff'; g.fillStyle = '#ffffff'; g.lineWidth = 4;                 // linii albe, clare
+    g.strokeStyle = 'rgba(244,244,236,0.92)'; g.fillStyle = 'rgba(244,244,236,0.92)'; g.lineWidth = 4.5; g.filter = 'blur(0.7px)';   // linii de var, cu margini moi
     g.strokeRect(2, 2, W - 4, H - 4);
     g.beginPath(); g.moveTo(X(0), 0); g.lineTo(X(0), H); g.stroke();
     g.beginPath(); g.arc(X(0), Z(0), 9.15 * S, 0, Math.PI * 2); g.stroke();
@@ -156,9 +162,9 @@ export function buildWorld(scene, renderer, shadowSize = 2048) {
     for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(255,255,255,${0.3 + Math.random() * 0.6})`; g.fillRect(Math.random() * 256, Math.random() * 150, 1, 1); }
   });
   scene.background = daySky;
-  scene.fog = new THREE.Fog(0xcfe6f7, 150, 340);
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x4a7a3a, 1.15); scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff2d8, 2.3); sun.position.set(-40, 80, 50); scene.add(sun); scene.add(sun.target);
+  scene.fog = new THREE.Fog(0xc9d9e6, 130, 330);
+  const hemi = new THREE.HemisphereLight(0xdfeeff, 0x3d5a2c, 0.85); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffe6c2, 2.9); sun.position.set(-70, 55, 45); scene.add(sun); scene.add(sun.target);   // soare mai jos: umbre mai lungi, lumina mai calda
   sun.castShadow = true; sun.shadow.mapSize.set(shadowSize, shadowSize);
   Object.assign(sun.shadow.camera, { left: -52, right: 52, top: 46, bottom: -46, near: 10, far: 220 });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
@@ -245,15 +251,15 @@ export function buildWorld(scene, renderer, shadowSize = 2048) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, opacity: 0 }));
     sp.visible = false; scene.add(sp); smoke.push({ sp, t: 99, vx: 0, vy: 0 });
   }
-  const sunDay = { c: 0xfff2d8, i: 2.3 }, sunNight = { c: 0xf4f8ff, i: 2.9 };
+  const sunDay = { c: 0xffe6c2, i: 2.9 }, sunNight = { c: 0xf4f8ff, i: 2.9 };
   let night = false;
   function setNight(on) {
     night = on;
     scene.background = on ? nightSky : daySky;
-    scene.fog.color.set(on ? 0x0b1222 : 0xcfe6f7);
-    hemi.color.set(on ? 0x7f93b8 : 0xffffff); hemi.groundColor.set(on ? 0x14261a : 0x4a7a3a); hemi.intensity = on ? 0.35 : 1.15;
+    scene.fog.color.set(on ? 0x0b1222 : 0xc9d9e6);
+    hemi.color.set(on ? 0x7f93b8 : 0xdfeeff); hemi.groundColor.set(on ? 0x14261a : 0x3d5a2c); hemi.intensity = on ? 0.35 : 0.85;
     sun.color.set(on ? sunNight.c : sunDay.c); sun.intensity = on ? sunNight.i : sunDay.i;
-    renderer.toneMappingExposure = on ? 1.0 : 1.15;
+    renderer.toneMappingExposure = on ? 1.0 : 1.05;
     stadium.setNight(on);                                   // tribunele sunt in semiintuneric, terenul e luminat
     outer.material.color.set(on ? 0x163a17 : 0x2f7429);
     for (const gl of glows) gl.visible = on;
