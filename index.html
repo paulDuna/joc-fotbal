@@ -283,7 +283,8 @@
   .pk-sides { display: flex; align-items: center; gap: 10px; } .pk-sides > b { color: #ffd34d; }
   .pk-side { padding: 6px 14px; border-radius: 12px; border: 2px solid rgba(255,255,255,.25); cursor: pointer; font-size: 13px; text-align: center; min-width: 120px; }
   .pk-side span { font-weight: 800; font-size: 15px; } .pk-side.sel { border-color: #ffd34d; background: rgba(255,216,74,.15); }
-  .pk-done { margin-left: auto; padding: 10px 22px; border-color: #7ed321; background: rgba(126,211,33,.2); }
+  .pk-mine { margin-left: auto; padding: 8px 12px; font-size: 13px; border-color: #ffd34d; color: #ffd34d; } #pickPanel.onboard .pk-mine { display: none; }
+  .pk-done { padding: 10px 22px; border-color: #7ed321; background: rgba(126,211,33,.2); }
   .pk-countries { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0; touch-action: pan-x; flex: none; }
   .pk-country { flex: none; padding: 8px 14px; border-radius: 12px; background: rgba(255,255,255,.08); border: 2px solid transparent; cursor: pointer; font-weight: 700; white-space: nowrap; }
   .pk-country.sel { border-color: #4ae3ff; background: rgba(74,227,255,.15); }
@@ -415,7 +416,7 @@
   <div class="box">
     <h1>⚙️ Setări</h1>
     <div class="opts"><div class="opt" id="setBack">◀ Înapoi la echipă</div></div>
-    <p class="sub">Albaștrii vs. Roșiii · 90 de minute · prelungiri · penalty-uri · <b style="color:#ffd84a">versiunea 68</b></p>
+    <p class="sub">Albaștrii vs. Roșiii · 90 de minute · prelungiri · penalty-uri · <b style="color:#ffd84a">versiunea 69</b></p>
     <div class="opts menu-opts">
       <div class="opt" data-mode="1"><kbd class="keysOnly">1</kbd> <span class="keysOnly">Un jucător (contra calculatorului)</span><span class="touchOnly">▶ Joacă</span></div>
       <div class="opt keysOnly" data-mode="2"><kbd>2</kbd> Doi jucători</div>
@@ -550,6 +551,7 @@
   <div class="pk-top">
     <b class="pk-title" id="pkTitle">Alege echipele</b>
     <div class="pk-sides"><div class="pk-side sel" data-s="0">👤 Echipa ta<br><span id="pkMine"></span></div><b>VS</b><div class="pk-side" data-s="1">🤖 Calculator<br><span id="pkOpp"></span></div></div>
+    <div class="hm-btn pk-mine" id="pkMakeMine">⭐ Fă-o echipa mea</div>
     <div class="hm-btn pk-done" id="pkDone">✔ Gata</div>
   </div>
   <div class="pk-countries" id="pkCountries"></div>

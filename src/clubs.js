@@ -1,3 +1,6 @@
+import { MORE_A } from "./clubs_more_a.js";
+import { MORE_B } from "./clubs_more_b.js";
+import { MORE_C } from "./clubs_more_c.js";
 // Tari si echipe, cu jucatorii din sezonul 2025-2026 (aproximativ; transferurile se schimba des).
 // Fiecare jucator: "Nume,numar,viteza,sut,pase,dribling,deposedare,piele(0-2),par(hex),frizura,barba"
 // Ordinea primilor 11 urmeaza formatia 4-3-3: portar, fundas dreapta, 2 fundasi centrali, fundas stanga,
@@ -260,6 +263,8 @@ export const COUNTRIES = [
       bench: ['Stelea,12,46,20,62,38,84,0,,bald', 'Răducioiu,9,84,86,74,82,38,0', 'Viorel Moldovan,19,82,86,70,80,38,0', 'Cosmin Contra,2,90,74,80,80,80,0', 'Bölöni,8,72,82,86,84,66,0,,,1']},
   ]},
 ];
+// echipe in plus (8 pe tara): le punem in tarile lor
+for (const more of [MORE_A, MORE_B, MORE_C]) for (const cid in more) { const c = COUNTRIES.find((x) => x.id === cid); if (c) c.clubs.push(...more[cid]); }
 
 // echipe pentru evenimente (nu apar la alegerea echipelor si nici in pachete)
 export const EVENT_COUNTRY = { id: 'ev', name: 'Eveniment', flag: '🇷🇴', clubs: [
