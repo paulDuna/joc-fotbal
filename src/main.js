@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 62;
+const BUILD = 63;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -708,7 +708,10 @@ function move(p, dx, dz, speed, dt) {
   if (ball.owner === p) speed *= 0.93;
   if (ball.throwIn === p || ball.freeKick === p) speed = 0;
   let ax = dx * speed - p.vx, az = dz * speed - p.vz;
-  const al = Math.hypot(ax, az), mx = 13 * dt;         // accelerare/franare treptata, nu instantanee
+  const cur = Math.hypot(p.vx, p.vz), want = Math.hypot(dx, dz) * speed;
+  // ca un om: accelereaza treptat, franeaza mai repede, iar din fuga mare schimba greu directia
+  const turnPen = cur > 4 && want > 0.5 ? (1 - Math.max(0, (dx * p.vx + dz * p.vz) / (cur * Math.hypot(dx, dz)))) * 0.35 : 0;
+  const al = Math.hypot(ax, az), mx = (want < cur ? 15 : 9.5) * (1 - turnPen) * dt;
   if (al > mx) { ax *= mx / al; az *= mx / al; }
   p.vx += ax; p.vz += az;
   p.x = clamp(p.x + p.vx * dt, -HALF_L - 3, HALF_L + 3); p.z = clamp(p.z + p.vz * dt, -HALF_W - 2.5, HALF_W + 2.5);
@@ -1442,7 +1445,11 @@ function syncGfx(dt) {
     const ang = Math.atan2(p.fx, p.fz);
     let dAng = ang - (p.lastAng ?? ang); dAng = Math.atan2(Math.sin(dAng), Math.cos(dAng)); p.lastAng = ang;
     p.turn = (p.turn || 0) + ((dt > 0 ? dAng / dt : 0) - (p.turn || 0)) * Math.min(1, 8 * dt);
-    p.group.rotation.y = ang;
+    // corpul se roteste lin spre directia dorita (nu se intoarce dintr-o data, ca un robot)
+    if (p.visAng == null) p.visAng = ang;
+    const dv = Math.atan2(Math.sin(ang - p.visAng), Math.cos(ang - p.visAng)), tr = p.kickT > 0 || p.diveT > 0 ? 22 : 9 + Math.hypot(p.vx, p.vz) * 0.4;
+    p.visAng += dv * Math.min(1, tr * dt);
+    p.group.rotation.y = p.visAng;
     const sp = Math.hypot(p.vx, p.vz), run = Math.min(1, sp / 7);
     // pasi in ritmul real al alergarii (~1.5 pasi duble pe secunda), nu proportionali cu viteza
     if (sp > 0.25) p.phase += dt * (5 + sp * 0.8);
@@ -2032,38 +2039,92 @@ const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 // portretul de pe card: capul 3D al jucatorului (frizura, barba, piele) randat o data intr-o imagine mica
 const PORTRAITS = new Map();
 let portraitRig = null;
+// portretul de pe card: desenat ca o ilustratie (fata, par, ochi, barba, tricoul echipei)
+const shade = (hexv, k) => { const c = new THREE.Color(hexv); if (k > 0) c.lerp(new THREE.Color(0xffffff), k); else c.multiplyScalar(1 + k); return '#' + c.getHexString(); };
 function portrait(d) {
-  const key = (d.from || '') + ':' + d.name + ':' + (d.s || '') + (d.b ? 'b' : '') + (d.h || '') + (d.t || 0);
+  const team = TEAMS.find((t) => t.players.concat(t.bench || []).includes(d));
+  const kit = team ? team.color : 0x334455, kit2 = team ? (team.shorts !== team.color ? team.shorts : 0xffffff) : 0xffffff;
+  const key = (d.from || '') + ':' + d.name + ':' + (d.s || '') + (d.b ? 'b' : '') + (d.h || '') + (d.t || 0) + ':' + kit;
   if (PORTRAITS.has(key)) return PORTRAITS.get(key);
   try {
-    if (!portraitRig) {
-      const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, 0.1, 10);
-      cam.position.set(0.12, 0.03, 0.78); cam.lookAt(0, -0.05, 0);
-      sc.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.4));
-      const key1 = new THREE.DirectionalLight(0xffffff, 2.2); key1.position.set(1, 1.2, 2); sc.add(key1);
-      const rim = new THREE.DirectionalLight(0x9fd0ff, 1.2); rim.position.set(-1.5, 0.6, -1); sc.add(rim);
-      const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.2, 32, 20), new THREE.MeshStandardMaterial({ color: 0x334455, roughness: 0.7 }));
-      shoulders.scale.set(1.45, 0.75, 0.75); shoulders.position.set(0, -0.3, -0.03); sc.add(shoulders);   // umeri rotunjiti in culoarea tricoului
-      const rt = new THREE.WebGLRenderTarget(128, 128); rt.texture.colorSpace = THREE.SRGBColorSpace;
-      const cv = document.createElement('canvas'); cv.width = cv.height = 128;
-      portraitRig = { sc, cam, rt, cv, ctx: cv.getContext('2d'), buf: new Uint8Array(128 * 128 * 4), shoulders, head: null };
+    const S0 = 256, cv = document.createElement('canvas'); cv.width = cv.height = S0; const g = cv.getContext('2d');
+    const skin = SKIN[d.t] ?? SKIN[0], hair = d.h ?? 0x18120e, st = d.s || 'short', seed = (d.num || 7) + d.name.length;
+    const sk = (k) => shade(skin, k), hr = (k) => shade(hair, k);
+    const cx = 128;
+    // tricoul si umerii
+    let gr = g.createLinearGradient(0, 180, 0, 256); gr.addColorStop(0, shade(kit, 0.18)); gr.addColorStop(1, shade(kit, -0.35));
+    g.fillStyle = gr; g.beginPath(); g.moveTo(8, 256); g.bezierCurveTo(14, 214, 50, 196, 96, 190); g.lineTo(160, 190); g.bezierCurveTo(206, 196, 242, 214, 248, 256); g.closePath(); g.fill();
+    g.strokeStyle = shade(kit, -0.25); g.lineWidth = 2; g.beginPath(); g.moveTo(60, 206); g.quadraticCurveTo(56, 230, 58, 256); g.moveTo(196, 206); g.quadraticCurveTo(200, 230, 198, 256); g.stroke();
+    // gatul
+    gr = g.createLinearGradient(0, 150, 0, 200); gr.addColorStop(0, sk(-0.35)); gr.addColorStop(1, sk(-0.12));
+    g.fillStyle = gr; g.beginPath(); g.moveTo(cx - 24, 148); g.lineTo(cx - 27, 196); g.quadraticCurveTo(cx, 208, cx + 27, 196); g.lineTo(cx + 24, 148); g.closePath(); g.fill();
+    // guler
+    g.strokeStyle = shade(kit2, 0); g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx - 34, 192); g.quadraticCurveTo(cx, 214, cx + 34, 192); g.stroke();
+    // par lung / afro in spatele capului
+    if (st === 'long') { g.fillStyle = hr(-0.1); g.beginPath(); g.moveTo(cx - 60, 80); g.quadraticCurveTo(cx - 72, 150, cx - 52, 182); g.lineTo(cx + 52, 182); g.quadraticCurveTo(cx + 72, 150, cx + 60, 80); g.closePath(); g.fill(); }
+    if (st === 'afro') { gr = g.createRadialGradient(cx - 20, 50, 10, cx, 78, 86); gr.addColorStop(0, hr(0.15)); gr.addColorStop(1, hr(-0.2)); g.fillStyle = gr; g.beginPath(); g.ellipse(cx, 78, 82, 70, 0, 0, Math.PI * 2); g.fill(); }
+    // urechile
+    for (const s of [-1, 1]) {
+      g.fillStyle = sk(-0.12); g.beginPath(); g.ellipse(cx + s * 54, 114, 10, 18, s * 0.15, 0, Math.PI * 2); g.fill();
+      g.fillStyle = sk(-0.32); g.beginPath(); g.ellipse(cx + s * 55, 115, 4.5, 10, s * 0.15, 0, Math.PI * 2); g.fill();
     }
-    const R = portraitRig;
-    if (R.head) R.sc.remove(R.head);
-    R.head = makeHead({ skinTone: d.t, hair: d.h, num: d.num, style: d.s, beard: d.b }); R.head.position.y = 0.0; R.sc.add(R.head);
-    const team = TEAMS.find((t) => t.players.concat(t.bench || []).includes(d));
-    R.shoulders.material.color.set(team ? team.color : 0x334455);
-    const prevT = renderer.getRenderTarget(), prevC = new THREE.Color(); renderer.getClearColor(prevC); const prevA = renderer.getClearAlpha();
-    renderer.setRenderTarget(R.rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(R.sc, R.cam);
-    renderer.readRenderTargetPixels(R.rt, 0, 0, 128, 128, R.buf);
-    renderer.setRenderTarget(prevT); renderer.setClearColor(prevC, prevA);
-    const img = R.ctx.createImageData(128, 128);
-    for (let y = 0; y < 128; y++) img.data.set(R.buf.subarray((127 - y) * 512, (128 - y) * 512), y * 512);   // imaginea vine cu susul in jos
-    R.ctx.putImageData(img, 0, 0);
-    const url = R.cv.toDataURL('image/png'); PORTRAITS.set(key, url); return url;
+    // fata: frunte lata, pometi, falca patrata, barbie
+    const face = () => { g.beginPath(); g.moveTo(cx, 34); g.bezierCurveTo(cx + 40, 34, cx + 56, 60, cx + 55, 100); g.bezierCurveTo(cx + 54, 130, cx + 46, 150, cx + 32, 164); g.quadraticCurveTo(cx + 18, 176, cx, 177); g.quadraticCurveTo(cx - 18, 176, cx - 32, 164); g.bezierCurveTo(cx - 46, 150, cx - 54, 130, cx - 55, 100); g.bezierCurveTo(cx - 56, 60, cx - 40, 34, cx, 34); g.closePath(); };
+    gr = g.createRadialGradient(cx - 14, 90, 8, cx, 110, 80); gr.addColorStop(0, sk(0.12)); gr.addColorStop(0.65, sk(0)); gr.addColorStop(1, sk(-0.28));
+    g.fillStyle = gr; face(); g.fill();
+    g.save(); face(); g.clip();
+    // umbre: sub pometi, pe laterale, sub barbie
+    for (const s of [-1, 1]) { gr = g.createRadialGradient(cx + s * 42, 130, 2, cx + s * 42, 130, 26); gr.addColorStop(0, 'rgba(60,25,10,0.20)'); gr.addColorStop(1, 'rgba(60,25,10,0)'); g.fillStyle = gr; g.fillRect(cx + s * 42 - 30, 100, 60, 60); }
+    gr = g.createRadialGradient(cx, 128, 2, cx, 128, 12); gr.addColorStop(0, 'rgba(255,255,255,0.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(cx - 14, 112, 28, 28);
+    // barba nerasa la toti + barba adevarata
+    const jaw = (a) => { g.fillStyle = a; g.beginPath(); g.moveTo(cx - 54, 112); g.bezierCurveTo(cx - 50, 150, cx - 30, 176, cx, 178); g.bezierCurveTo(cx + 30, 176, cx + 50, 150, cx + 54, 112); g.lineTo(cx + 44, 120); g.bezierCurveTo(cx + 38, 150, cx + 20, 160, cx, 160); g.bezierCurveTo(cx - 20, 160, cx - 38, 150, cx - 44, 120); g.closePath(); g.fill(); };
+    g.filter = 'blur(3px)'; jaw('rgba(40,28,20,0.12)');
+    if (d.b) { jaw(hr(0) + 'd8'); g.beginPath(); g.ellipse(cx, 166, 22, 13, 0, 0, Math.PI * 2); g.fill(); g.beginPath(); g.ellipse(cx, 139, 17, 5, 0, 0, Math.PI * 2); g.fill(); }
+    g.filter = 'none';
+    // parul de pe cap
+    const hairTop = (alpha) => {
+      gr = g.createLinearGradient(0, 30, 0, 90); gr.addColorStop(0, hr(0.18)); gr.addColorStop(1, hr(-0.15)); g.fillStyle = gr; g.globalAlpha = alpha;
+      g.beginPath(); g.moveTo(cx - 58, 100); g.bezierCurveTo(cx - 62, 50, cx - 34, 28, cx, 28); g.bezierCurveTo(cx + 34, 28, cx + 62, 50, cx + 58, 100);
+      g.lineTo(cx + 50, 96); g.bezierCurveTo(cx + 48, 76, cx + 40, 66, cx + 22, 64); g.quadraticCurveTo(cx, 60 + (seed % 3) * 2, cx - 22, 64); g.bezierCurveTo(cx - 40, 66, cx - 48, 76, cx - 50, 96); g.closePath(); g.fill();
+      g.globalAlpha = 1;
+      g.strokeStyle = hr(0.3) + '30'; g.lineWidth = 1;                               // fire de par
+      for (let i = 0; i < 26; i++) { const x = cx - 46 + i * 3.6, y = 38 + Math.abs(i - 13) * 1.6; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 4, y + 10, x + 2, y + 22); g.stroke(); }
+    };
+    g.restore();
+    if (st === 'short' || st === 'long' || st === 'bun') hairTop(1);
+    if (st === 'buzz') hairTop(0.72);
+    if (st === 'bun') { g.fillStyle = hr(0); g.beginPath(); g.arc(cx, 26, 15, 0, Math.PI * 2); g.fill(); }
+    if (st === 'afro') { g.fillStyle = hr(-0.05); g.beginPath(); g.moveTo(cx - 60, 96); g.bezierCurveTo(cx - 66, 40, cx - 30, 22, cx, 22); g.bezierCurveTo(cx + 30, 22, cx + 66, 40, cx + 60, 96); g.lineTo(cx + 50, 84); g.quadraticCurveTo(cx, 54, cx - 50, 84); g.closePath(); g.fill(); }
+    if (st === 'bald') { g.save(); face(); g.clip(); gr = g.createRadialGradient(cx - 16, 50, 2, cx - 16, 50, 26); gr.addColorStop(0, 'rgba(255,255,255,0.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(cx - 50, 20, 70, 60); g.restore(); }
+    // sprancenele
+    g.strokeStyle = hr(-0.05); g.lineCap = 'round';
+    for (const s of [-1, 1]) { g.lineWidth = 5.5; g.beginPath(); g.moveTo(cx + s * 9, 93); g.quadraticCurveTo(cx + s * 22, 86, cx + s * 36, 91); g.stroke(); }
+    // ochii
+    const iris = ['#5a3a22', '#3b2414', '#3f6d8f', '#5c7a3c', '#2d1c10'][seed % 5];
+    for (const s of [-1, 1]) {
+      const ex = cx + s * 21, ey = 106;
+      g.fillStyle = sk(-0.18); g.beginPath(); g.ellipse(ex, ey - 2, 13, 7, 0, 0, Math.PI * 2); g.fill();          // umbra orbitei
+      g.fillStyle = '#f6f3ec'; g.beginPath(); g.moveTo(ex - 10, ey); g.quadraticCurveTo(ex, ey - 7, ex + 10, ey); g.quadraticCurveTo(ex, ey + 5, ex - 10, ey); g.fill();
+      g.save(); g.clip(); g.fillStyle = iris; g.beginPath(); g.arc(ex + s * 0.5, ey - 0.5, 5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#0a0a0a'; g.beginPath(); g.arc(ex + s * 0.5, ey - 0.5, 2.3, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(ex + 1.8, ey - 2.3, 1.3, 0, Math.PI * 2); g.fill(); g.restore();
+      g.strokeStyle = 'rgba(25,12,6,0.9)'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(ex - 10.5, ey + 0.5); g.quadraticCurveTo(ex, ey - 7.5, ex + 10.5, ey + 0.5); g.stroke();   // pleoapa de sus
+      g.strokeStyle = 'rgba(60,30,15,0.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(ex - 8, ey + 3); g.quadraticCurveTo(ex, ey + 6, ex + 8, ey + 3); g.stroke();
+    }
+    // nasul
+    g.strokeStyle = sk(-0.3); g.lineWidth = 2.2; g.beginPath(); g.moveTo(cx - 5, 104); g.quadraticCurveTo(cx - 8, 120, cx - 9, 128); g.stroke();
+    gr = g.createLinearGradient(cx - 4, 0, cx + 6, 0); gr.addColorStop(0, 'rgba(255,255,255,0.0)'); gr.addColorStop(1, 'rgba(255,255,255,0.22)'); g.fillStyle = gr; g.fillRect(cx - 2, 104, 7, 24);
+    g.fillStyle = sk(-0.22); g.beginPath(); g.ellipse(cx, 131, 12, 5, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = sk(-0.5); for (const s of [-1, 1]) { g.beginPath(); g.ellipse(cx + s * 5, 132, 3, 1.8, 0, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = sk(0.08); g.beginPath(); g.ellipse(cx, 127, 6, 4, 0, 0, Math.PI * 2); g.fill();
+    // gura
+    g.fillStyle = shade(skin, -0.3); g.beginPath(); g.moveTo(cx - 15, 147); g.quadraticCurveTo(cx, 143, cx + 15, 147); g.quadraticCurveTo(cx, 156, cx - 15, 147); g.fill();
+    g.strokeStyle = 'rgba(55,20,15,0.85)'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx - 15, 147); g.quadraticCurveTo(cx, 150, cx + 15, 147); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.ellipse(cx, 152, 8, 2, 0, 0, Math.PI * 2); g.fill();
+    if (d.b) { g.filter = 'blur(1.5px)'; g.fillStyle = hr(0) + 'e0'; g.beginPath(); g.moveTo(cx - 18, 145); g.quadraticCurveTo(cx, 134, cx + 18, 145); g.quadraticCurveTo(cx, 140, cx - 18, 145); g.fill(); g.filter = 'none'; }
+    const url = cv.toDataURL('image/png'); PORTRAITS.set(key, url); return url;
   } catch (_) { PORTRAITS.set(key, ''); return ''; }
-}
-function cardHTML(d, role, big) {
+}function cardHTML(d, role, big) {
   const o = cardOvr(d, role), skin = hex(SKIN[d.t] ?? SKIN[0]), hair = d.s === 'bald' ? 'transparent' : hex(d.h ?? 0x18120e);
   const stats = big ? `<div class="c-stats"><span><b>${d.spd}</b>VIT</span><span><b>${d.dri}</b>DRI</span><span><b>${d.sho}</b>ȘUT</span><span><b>${d.def}</b>${role === 'G' ? 'REF' : 'DEF'}</span><span><b>${d.pas}</b>PAS</span><span><b>${Math.round((d.spd + d.def) / 2)}</b>FIZ</span></div>` : '';
   return `<div class="card ${d.winter ? 'sc-' + d.winter : cardTier(o)}">${d.lvl ? `<span class="c-lvl dl${d.lvl}">◆${d.lvl}</span>` : ''}${d.train ? `<span class="c-tr">🏋${d.train}</span>` : ''}<span class="c-ovr">${o}</span><span class="c-pos">${POS_RO[role]}</span>${(() => { const ph = portrait(d); return ph ? `<span class="c-av ph" style="background-image:url(${ph})"></span>` : `<span class="c-av" style="background:${skin}"><i style="background:${hair}"></i></span>`; })()}${stats}<span class="c-name">${d.name}</span></div>`;
@@ -3212,6 +3273,12 @@ if (new URLSearchParams(location.search).has('romtest')) {     // test: Ziua Rom
   }, 0);
 }
 if (new URLSearchParams(location.search).has('romshot')) setTimeout(() => { showHome(); openRom(); }, 0);
+if (new URLSearchParams(location.search).has('portshot')) setTimeout(() => {   // poze mari cu fetele de pe carduri (pentru verificare)
+  const w = document.createElement('div'); w.style.cssText = 'position:fixed;inset:0;z-index:999;background:#223;display:flex;flex-wrap:wrap;gap:6px;padding:6px';
+  const ds = TEAMS[0].players.concat(TEAMS[1].players).slice(0, 12);
+  ds.forEach((d) => { PORTRAITS.clear(); const u = portrait(d); w.insertAdjacentHTML('beforeend', `<div style="text-align:center;color:#fff;font:11px sans-serif"><img src="${u}" style="width:140px;height:140px;background:#456;border-radius:8px"><br>${d.name}</div>`); });
+  document.body.append(w);
+}, 500);
 if (new URLSearchParams(location.search).has('ranktest')) {    // test: ligi, steluțe, protectoare, FC Champion
   const res = [], saved = JSON.stringify(prog);
   setTimeout(() => {
