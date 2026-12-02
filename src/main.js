@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 70;
+const BUILD = 71;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -2145,9 +2145,16 @@ function renderHome() {
   $('hmOvr').textContent = (mine ? '⭐ Echipa mea ' : '👕 Echipă ') + Math.round(sum / team.length);
   $('hmMyTeam').classList.toggle('hidden', mine); $('hmMyTeam').textContent = '⭐ Înapoi la echipa mea: ' + myTeamName();
 }
+// adversarul se schimba in fiecare zi: o echipa la intamplare din toate tarile
+function dailyOpponent() {
+  if (!homeReady || (prog.oppDay === today() && clubIds[1] !== 'rou') || [...new URLSearchParams(location.search).keys()].some((k) => k !== 'touch')) return;
+  let s = 7; for (const ch of today()) s = (s * 31 + ch.charCodeAt(0)) >>> 0;
+  const all = COUNTRIES.flatMap((c) => c.clubs).filter((k) => k.id !== 'legch' && k.id !== clubIds[0] && k.id !== prog.myClub);
+  prog.oppDay = today(); saveProg(); applyClubs([clubIds[0], all[s % all.length].id]);
+}
 function showHome() {
   game.state = 'menu'; $('menu').classList.add('hidden'); $('hmCard').classList.add('hidden');
-  renderHome(); updateGems(); renderName(); $('home').classList.remove('hidden'); if (homeReady) setTimeout(checkMonthGift, 400);
+  dailyOpponent(); renderHome(); updateGems(); renderName(); $('home').classList.remove('hidden'); if (homeReady) setTimeout(checkMonthGift, 400);
   rankPending = null; romPending = false; if (prog.champGift > 0) setTimeout(giveChampGift, 700);
   $('hmRom').classList.toggle('hidden', !ROM_EVENT); if (ROM_EVENT) $('hmRomSub').textContent = 'încă ' + romDaysLeft() + ' zile · 🏆 ' + prog.romEv.wins + ' · ▶';
   $('hmSeason').classList.remove('hidden'); $('hmSeasonT').textContent = S.ic + ' ' + S.name.toUpperCase(); $('hmSeasonSub').textContent = SEASON_END + ' · ' + S.tok + ' ' + prog.snow + ' · ▶';
@@ -3040,9 +3047,13 @@ let mkMine = null;
 $('pkMakeMine').addEventListener('click', () => {   // echipa ta primeste numele si culorile altui club, dar jucatorii tai raman
   const id = pkSel[0], cur = prog.myLook || prog.myClub;
   if (id === cur) return toast('⭐ ' + findClub(id).club.name + ' e deja echipa ta', 2);
-  if (lockLeft(prog.lookAt) > 0) return toast('⭐ Echipa ta o poți schimba din nou peste ' + lockLeft(prog.lookAt) + ' zile (o dată la 3 luni)', 3.5);
+  const fresh = prog.lookAt && Date.now() - prog.lookAt < 864e5;                // in prima zi dupa o schimbare poti reveni (daca ai gresit)
+  if (!fresh && lockLeft(prog.lookAt) > 0) return toast('⭐ Echipa ta o poți schimba din nou peste ' + lockLeft(prog.lookAt) + ' zile (o dată la 3 luni)', 3.5);
   if (mkMine !== id) { mkMine = id; return toast('Atinge iar ca echipa ta să devină ' + findClub(id).club.name + ' (jucătorii tăi rămân, apoi poți schimba abia peste 3 luni)', 4); }
-  mkMine = null; prog.myLook = id === prog.myClub ? null : id; prog.lookAt = Date.now(); saveProg();
+  mkMine = null;
+  const noCards = !(prog.squad[prog.myClub] || []).some(Boolean);              // fara carduri in echipa: devii chiar echipa aleasa (cu jucatorii ei)
+  if (noCards) { prog.myClub = id; prog.myLook = null; } else prog.myLook = id === prog.myClub ? null : id;
+  if (!fresh) prog.lookAt = Date.now(); saveProg();
   pkSel[0] = prog.myClub; if (pkSel[1] === prog.myClub) pkSel[1] = 'fcb';
   applyClubs(pkSel); renderPick(); toast('⭐ Echipa ta se numește acum ' + myTeamName() + '!', 3); sfx.goal();
 });
