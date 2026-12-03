@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 74;
+const BUILD = 75;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -1551,12 +1551,13 @@ function syncGfx(dt) {
   const k = Math.min(1, CM.k * dt), celeb = game.state === 'goal' && game.scorer;
   const so = game.state === 'shootout' || (game.state === 'end' && game.pens);
   // camerele apropiate trebuie sa urmareasca mingea si spre margini si spre porti
-  const xl = CM.xl, follow = CM.follow;
+  const rp = game.state === 'replay';                    // la reluare: camera urmareste mingea pana in poarta si arata mult din teren
+  const xl = rp ? 47 : CM.xl, follow = rp ? 0.75 : CM.follow;
   const fa = game.fkAim;                                  // la lovitura libera camera arata si mingea si poarta
   const tx = celeb ? clamp(celeb.x, -44, 44) : so ? HALF_L - 6 : fa ? clamp((ball.x + fa.gx) / 2, -46, 46) : clamp(ball.x, -xl, xl), tz = celeb ? celeb.z : so ? 0 : fa ? ball.z / 2 : ball.z;
   cam.x += (tx - cam.x) * k; cam.z += (tz - cam.z) * k;
   cam.lz += ((celeb ? tz : tz * follow) - cam.lz) * k;
-  cam.zoom += ((celeb ? 0.55 : fa ? (camTV ? 1.35 : 0.85) : so ? 0.45 : game.state === 'replay' ? 0.6 : 1) - cam.zoom) * Math.min(1, 2 * dt);
+  cam.zoom += ((celeb ? 0.55 : fa ? (camTV ? 1.35 : 0.85) : so ? 0.45 : rp ? 1.15 : 1) - cam.zoom) * Math.min(1, 2 * dt);
   const [ch, cd] = CM.behind ? [13, 27] : [CM.h, CM.d];
   camera.position.set(cam.x, ch * CZ * cam.zoom, cam.lz + (cd * CZ - cam.z * 0.15) * cam.zoom);
   camera.lookAt(cam.x, celeb ? 1 : 0, cam.lz - (celeb ? 0 : (CM.look || 0) * cam.zoom));
@@ -3150,9 +3151,9 @@ function tick(dt, now) {
     if (game.freeze > 0) game.freeze -= dt; else { step(dt); record(); }
   } else if (game.state === 'goal' || game.state === 'break') {
     idleStep(dt); game.timer -= dt;
-    if (game.state === 'goal' && game.timer > 2.9) record();
+    if (game.state === 'goal' && game.timer > 2.4) record();   // inregistram si mingea in plasa
     if (game.timer <= 0) {
-      if (game.state === 'goal' && rec.length > 90) { game.state = 'replay'; game.rp = Math.max(0, rec.length - 230); toast('🎬 Reluare', 99); }
+      if (game.state === 'goal' && rec.length > 90) { game.state = 'replay'; game.rp = Math.max(0, rec.length - 260); const s0 = rec[game.rp | 0]; if (s0) { applySnap(s0); cam.x = clamp(ball.x, -47, 47); cam.z = ball.z; cam.lz = ball.z * 0.75; } toast('🎬 Reluare', 99); }
       else {
         if (game.state === 'break' && game.next === 'shootout') { game.next = null; startShootout(); return endTick(dt); }
         if (game.state === 'break') { game.half++; game.time = 0; game.kick = game.half % 2 === 0 ? 1 : 0; newPeriod(); for (const p of allPlayers) p.sign = -p.sign; }
@@ -3160,7 +3161,7 @@ function tick(dt, now) {
       }
     }
   } else if (game.state === 'replay') {                  // reluarea golului, cu incetinitorul
-    game.rp += dt * 60 * 0.5;
+    if (!game.rpHold) game.rp += dt * 60 * 0.5;
     if (game.rp >= rec.length - 1 || pressed.size) { toast('', 0); game.state = 'play'; kickoff(game.kick); }
     else applySnap(rec[game.rp | 0]);
   } else if (game.state === 'shootout') {
@@ -3536,6 +3537,17 @@ if (new URLSearchParams(location.search).has('pack3test')) {   // test: pachet c
 }, 0); }
 if (new URLSearchParams(location.search).has('cardshot')) setTimeout(() => { showHome(); showCardBig(9); }, 0);
 if (new URLSearchParams(location.search).has('perr')) setTimeout(() => { showHome(); const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = window.__perr || 'ok'; document.body.append(pre); }, 0);
+{ const rs = new URLSearchParams(location.search).get('replayshot'); if (rs) setTimeout(() => {   // poza din reluare: rs = cat de aproape de final (0..1)
+  startMatch(1); for (let i = 0; i < 120; i++) tick(1 / 60, 0);
+  const s = Math.sign(squad[1][0].x) || 1; ball.owner = null; ball.x = s * 30; ball.z = 6; ball.y = 0.3; ball.vx = s * 24; ball.vz = -1.2; ball.vy = 1.5; ball.lastTouch = 0; ball.lastPlayer = squad[0][9];
+  for (const q of players) if (q.team === 1) { q.x = -s * 20; q.z = 30; }
+  for (let i = 0; i < 150; i++) { ball.x = s * (20 + i * 0.22); ball.z = 6 - i * 0.03; ball.y = 0.3 + Math.sin(i / 150 * 3) * 0.8; record(); }   // mingea merge spre poarta
+  ball.lastPlayer = squad[0][9]; goal(0);
+  for (let i = 0; i < 900 && game.state !== 'replay'; i++) tick(1 / 60, 0);
+  const end = rec.length - 1, st = game.rp; game.rp = st + (end - st) * +rs; game.rpHold = true;
+  for (let i = 0; i < 90; i++) tick(1 / 60, 0);
+  const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = 'stare=' + game.state + ' scor=' + game.score.join('-') + ' minge x=' + ball.x.toFixed(1) + ' camera x=' + camera.position.x.toFixed(1); document.body.append(pre);
+}, 300); }
 if (new URLSearchParams(location.search).has('ranktest')) {    // test: ligi, steluțe, protectoare, FC Champion
   const res = [], saved = JSON.stringify(prog);
   setTimeout(() => {
