@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 72;
+const BUILD = 73;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -293,7 +293,7 @@ function attachMannequin(p) {
   if (p.man) { p.group.remove(p.man.root); if (p.man.head) p.group.remove(p.man.head); }
   const t = TEAMS[p.team], d = p.d, BOOTS = [0x111111, 0xffffff, 0xff4fa3, 0x29e3ff, 0xc6ff2e, 0xff7a1a, 0xffd400, 0x111111];
   // manechin imbracat ca un fotbalist (tricou, sort, jambiere, ghete) + capul jucatorului (fata, par, barba)
-  p.man = makeMannequin({ shirt: p.isGK ? t.gk : t.color, shorts: p.isGK ? t.gk : t.shorts, socks: p.isGK ? t.gk : t.socks, skin: SKIN[d.t] ?? SKIN[0], boot: BOOTS[(d.num * 7 + (d.t || 0)) % BOOTS.length] });
+  p.man = makeMannequin({ shirt: p.isGK ? t.gk : t.color, shorts: p.isGK ? t.gk : t.shorts, socks: p.isGK ? t.gk : t.socks, skin: SKIN[d.t] ?? SKIN[0], boot: BOOTS[(d.num * 7 + (d.t || 0)) % BOOTS.length], num: d.num });
   const BIG = 1.1;                                       // jucatori putin mai mari, ca in jocurile video (se vad mai bine)
   p.man.root.scale.setScalar(p.man.scale * BIG / p.group.scale.x);
   p.group.add(p.man.root);
@@ -1584,7 +1584,7 @@ function syncGfx(dt) {
     camera.lookAt(Math.sin(a + 0.6) * 8, 2, 0);
   }
   if (camShot === 'goal') { camera.position.set(HALF_L - 9, 3.2, 7); camera.lookAt(HALF_L, 1.1, 0); }   // test: poza cu poarta
-  else if (closeup) { const q = squad[0][closeup]; camera.position.set(q.x + q.fx * 2.6 + 0.6, 1.9, q.z + q.fz * 2.6 + 0.6); camera.lookAt(q.x, 1.4, q.z); }   // test: vezi un jucator de aproape
+  else if (closeup) { const q = squad[0][closeup], bk = new URLSearchParams(location.search).has('back') ? -1 : 1; camera.position.set(q.x + bk * q.fx * 2.6 + 0.6, 1.9, q.z + bk * q.fz * 2.6 + 0.6); camera.lookAt(q.x, 1.4, q.z); }   // test: vezi un jucator de aproape
   world.sun.position.set(cam.x - 40, 80, 50); world.sun.target.position.set(cam.x, 0, 0);
 }
 

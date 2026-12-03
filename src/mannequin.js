@@ -26,10 +26,21 @@ export function loadMannequin() {
 // "Echipament" pictat pe manechin dupa pozitia fiecarui punct in poza de baza (in T, inaltime 1.8 m):
 // cap si gat = piele, trunchi = tricou, brate = maneca scurta apoi piele, sold = sort, coapse = piele,
 // gambe = jambiere, talpi = ghete. Asa arata ca un fotbalist imbracat, nu ca un robot.
+const NUMTEX = new Map();                                 // numarul de pe spate (alb sau inchis, dupa tricou)
+function numTex(num, dark) {
+  const k = num + (dark ? 'd' : 'w'); if (NUMTEX.has(k)) return NUMTEX.get(k);
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
+  g.font = '900 96px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 8; g.strokeStyle = dark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.45)'; g.strokeText(String(num), 64, 68);
+  g.fillStyle = dark ? '#121a33' : '#ffffff'; g.fillText(String(num), 64, 68);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; NUMTEX.set(k, t); return t;
+}
 function kitMaterial(c) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.0 });
-  const U = { uShirt: { value: new THREE.Color(c.shirt) }, uShorts: { value: new THREE.Color(c.shorts) }, uSocks: { value: new THREE.Color(c.socks) },
-    uSkin: { value: new THREE.Color(c.skin) }, uBoot: { value: new THREE.Color(c.boot) } };
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.0 });
+  const sc = new THREE.Color(c.shirt), lum = sc.r * 0.3 + sc.g * 0.59 + sc.b * 0.11;
+  let trim = new THREE.Color(c.shorts); if (Math.abs(trim.r - sc.r) + Math.abs(trim.g - sc.g) + Math.abs(trim.b - sc.b) < 0.3) trim = new THREE.Color(lum > 0.6 ? 0x1b2440 : 0xffffff);
+  const U = { uShirt: { value: sc }, uShorts: { value: new THREE.Color(c.shorts) }, uSocks: { value: new THREE.Color(c.socks) },
+    uSkin: { value: new THREE.Color(c.skin) }, uBoot: { value: new THREE.Color(c.boot) }, uTrim: { value: trim }, uNum: { value: numTex(c.num ?? 10, lum > 0.6) } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;')
@@ -58,7 +69,7 @@ function kitMaterial(c) {
           }
           transformed = p;
         }`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;\nuniform vec3 uShirt, uShorts, uSocks, uSkin, uBoot;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;\nuniform vec3 uShirt, uShorts, uSocks, uSkin, uBoot, uTrim; uniform sampler2D uNum;')
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `
         float y = vBind.y, ax = abs(vBind.x);
         vec3 col = uSkin;
@@ -69,6 +80,18 @@ function kitMaterial(c) {
         else if (y > 0.53) col = uSkin;                                          // genunchi / coapsa
         else if (y > 0.085) col = uSocks;                                        // jambiere
         else col = uBoot;                                                        // ghete
+        // detalii de echipament: guler, mansete, numar pe spate, emblema, dungi pe sort, banda la jambiere, cute de material
+        bool shirt = ax <= 0.2 && y > 0.97 && !(y > 1.47 && ax < 0.085);
+        if (shirt && y > 1.455 && ax < 0.075) col = uTrim;                                   // guler
+        if (ax > 0.36 && ax < 0.38 && y > 1.2) col = uTrim;                                          // marginea manecii
+        if (shirt && vBind.z < -0.02 && ax < 0.14 && y > 1.12 && y < 1.4) {                          // numarul pe spate
+          vec4 n = texture2D(uNum, vec2(0.5 - vBind.x / 0.28, (y - 1.12) / 0.28));
+          col = mix(col, n.rgb, n.a);
+        }
+        if (shirt && vBind.z > 0.03 && length(vec2(vBind.x - 0.075, y - 1.36)) < 0.016) col = uTrim;  // emblema pe piept
+        if (y > 0.74 && y <= 0.97 && ax > 0.15 && ax < 0.175) col = uTrim;                           // dunga pe sort
+        if (y > 0.47 && y <= 0.53) col = mix(uSocks, vec3(1.0), 0.75);                               // banda de sus a jambierelor
+        if (shirt) col *= 0.94 + 0.06 * sin(vBind.x * 60.0 + y * 9.0);                                // cute fine in material
         vec4 diffuseColor = vec4( col, opacity );`);
   };
   m.customProgramCacheKey = () => 'kit';
