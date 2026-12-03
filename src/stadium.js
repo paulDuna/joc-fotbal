@@ -23,11 +23,13 @@ function stairShape(t, start) {
 function crowdAtlas(c0, c1) {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256;
   const g = cv.getContext('2d'), css = (n) => '#' + n.toString(16).padStart(6, '0');
+  g.filter = 'blur(1.2px)';                                // contururi moi: de departe arata ca oameni, nu ca puncte
   const skins = ['#f0c8a0', '#c68e5e', '#7a4a2a', '#e8b890'], hairs = ['#1a1410', '#4a3423', '#c9a060', '#2b1a10', '#111'];
   const shirts = [c0, c0, c0, c0, c0, c1, c1, null];
   for (let row = 0; row < 2; row++) for (let col = 0; col < 8; col++) {
     const x = col * 64, y = row * 128, cx = x + 32, k = row * 8 + col;
-    const shirt = shirts[col] === null ? ['#f2f2f2', '#222', '#e6a700'][k % 3] : css(shirts[col]);
+    const sh0 = shirts[col] === null ? ['#d8d8d8', '#222', '#c99400'][k % 3] : css(shirts[col]);
+    const shirt = new THREE.Color(sh0).multiplyScalar(0.72 + (k % 4) * 0.08).getStyle();   // nuante diferite, nu toti la fel de albi
     const skin = skins[k % 4], up = row === 1;                    // al doilea rand: cu bratele sus
     g.fillStyle = shirt;
     g.beginPath(); g.roundRect(cx - 16, y + 52, 32, 48, 8); g.fill();          // corp
@@ -48,7 +50,7 @@ function crowdAtlas(c0, c1) {
 }
 
 export function buildStadium(scene, adTex) {
-  const concrete = new THREE.MeshStandardMaterial({ color: 0x5a606c, roughness: 0.95 });
+  const concrete = new THREE.MeshStandardMaterial({ color: 0x3c4352, roughness: 0.9 });   // scaune inchise la culoare, ca la stadioanele moderne
   const dark = new THREE.MeshStandardMaterial({ color: 0x1b1f27, roughness: 0.8 });
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide });
   const lampMat = new THREE.MeshBasicMaterial({ color: 0xfffbe6 });
@@ -101,7 +103,7 @@ export function buildStadium(scene, adTex) {
   geo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phase, 1));
   let atlas = crowdAtlas(0xf4f4f4, 0xa50044);
   atlas.repeat.set(1 / 8, 1 / 2);
-  const mat = new THREE.MeshBasicMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide });
+  const mat = new THREE.MeshBasicMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, color: 0xc8ccd4 });   // putin in umbra, sub acoperis
   const U = { uTime: { value: 0 }, uAmp: { value: 0.03 }, uFreq: { value: 2.0 } };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
@@ -121,7 +123,7 @@ export function buildStadium(scene, adTex) {
   return {
     ledTex, lamps,
     setColors(c0, c1) { const t = crowdAtlas(c0, c1); t.repeat.set(1 / 8, 1 / 2); mat.map.dispose(); mat.map = t; mat.needsUpdate = true; },
-    setNight(on) { mat.color.set(on ? 0x7a8296 : 0xffffff); concrete.color.set(on ? 0x3a3f4a : 0x5a606c); },
+    setNight(on) { mat.color.set(on ? 0x6a7286 : 0xc8ccd4); concrete.color.set(on ? 0x2a2f3a : 0x3c4352); },
     update(t, excited) { U.uTime.value = t; U.uAmp.value = excited ? 0.45 : 0.03; U.uFreq.value = excited ? 9 : 2; },
   };
 }

@@ -237,8 +237,8 @@ export function buildWorld(scene, renderer, shadowSize = 2048) {
   // steaguri care flutura in tribune
   const flags = [], flagGeo = new THREE.PlaneGeometry(2.2, 1.4, 6, 1);
   const flagCols = [0x1f5fd6, 0xd62828, 0xffffff, 0xffd400];
-  for (let i = 0; i < 26; i++) {
-    const m = new THREE.Mesh(flagGeo.clone(), new THREE.MeshBasicMaterial({ color: flagCols[i % 4], side: THREE.DoubleSide }));
+  for (let i = 0; i < 14; i++) {
+    const m = new THREE.Mesh(flagGeo.clone(), new THREE.MeshLambertMaterial({ color: flagCols[i % 4], side: THREE.DoubleSide }));
     const u = Math.random(), row = Math.random();
     const r = Math.floor(row * 17); m.position.set(-55 + u * 110, 1.6 + r * 0.42 + 1.4, -HALF_W - 7 - r * 0.85 - 0.3); m.rotation.x = -0.15;
     m.userData = { ph: Math.random() * 6, base: Float32Array.from(m.geometry.attributes.position.array) };

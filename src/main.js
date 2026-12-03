@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 71;
+const BUILD = 72;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -247,7 +247,7 @@ const bcam = { pos: new THREE.Vector3(0, 20, 40), look: new THREE.Vector3() };
 // 5 camere: alegi din meniu, din pauza sau cu butonul 🎥 din meci (tasta C)
 const CAMS = [
   { n: 'TV', h: 12, d: 27, follow: 1, xl: 46, k: 5, look: 7 },   // jos, aproape, ca la televizor
-  { n: 'Largă', h: 19, d: 44, follow: 0.55, xl: 34, k: 3.5, look: 13 },   // ca la televizor/FC Mobile: se vede si tribuna de vizavi
+  { n: 'Largă', h: 16, d: 38, follow: 0.6, xl: 36, k: 3.5, look: 11 },   // ca la televizor/FC Mobile: se vede si tribuna de vizavi
   { n: 'Sus', h: 56, d: 48, follow: 0.5, xl: 30, k: 3.5 },       // de sus, vezi mult din teren
   { n: 'Stadion', h: 40, d: 84, follow: 0.4, xl: 26, k: 3 },    // din tribuna, aproape tot terenul
   { n: 'Din spate', behind: true, follow: 1, xl: 46, k: 4 },     // in spatele jucatorului tau, spre poarta adversa
@@ -294,9 +294,11 @@ function attachMannequin(p) {
   const t = TEAMS[p.team], d = p.d, BOOTS = [0x111111, 0xffffff, 0xff4fa3, 0x29e3ff, 0xc6ff2e, 0xff7a1a, 0xffd400, 0x111111];
   // manechin imbracat ca un fotbalist (tricou, sort, jambiere, ghete) + capul jucatorului (fata, par, barba)
   p.man = makeMannequin({ shirt: p.isGK ? t.gk : t.color, shorts: p.isGK ? t.gk : t.shorts, socks: p.isGK ? t.gk : t.socks, skin: SKIN[d.t] ?? SKIN[0], boot: BOOTS[(d.num * 7 + (d.t || 0)) % BOOTS.length] });
-  p.man.root.scale.setScalar(p.man.scale / p.group.scale.x);
+  const BIG = 1.1;                                       // jucatori putin mai mari, ca in jocurile video (se vad mai bine)
+  p.man.root.scale.setScalar(p.man.scale * BIG / p.group.scale.x);
   p.group.add(p.man.root);
-  attachHead(p.man, makeHead({ skinTone: d.t, hair: d.h, num: d.num, style: d.s, beard: d.b }), p.group);
+  const hd = makeHead({ skinTone: d.t, hair: d.h, num: d.num, style: d.s, beard: d.b }); hd.scale.setScalar(BIG);
+  attachHead(p.man, hd, p.group);
   p.man.root.visible = p.man.head.visible = useMan; p.body.visible = !useMan;
 }
 function setModel(man) {
