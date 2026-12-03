@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 73;
+const BUILD = 74;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -2055,8 +2055,12 @@ function portrait(d) {
   if (PORTRAITS.has(key)) return PORTRAITS.get(key);
   try {
     const S0 = 256, cv = document.createElement('canvas'); cv.width = cv.height = S0; const g = cv.getContext('2d');
-    const skin = SKIN[d.t] ?? SKIN[0], hair = d.h ?? 0x18120e, st = d.s || 'short', seed = (d.num || 7) + d.name.length;
+    let hs = 2166136261; for (const ch of d.name) hs = Math.imul(hs ^ ch.charCodeAt(0), 16777619) >>> 0;   // fiecare jucator are fata lui (din nume)
+    const R = (i) => ((hs >>> (i * 3)) % 97) / 96;
+    const skin = new THREE.Color(SKIN[d.t] ?? SKIN[0]).multiplyScalar(0.94 + R(1) * 0.12).getHex(), hair = d.h ?? 0x18120e, st = d.s || 'short', seed = (d.num || 7) + d.name.length;
+    const FW = 0.9 + R(2) * 0.18, JW = 0.82 + R(3) * 0.3, CH = R(4) * 10 - 4, ES = 0.9 + R(5) * 0.2, EZ = 0.85 + R(6) * 0.3, NW = 0.8 + R(7) * 0.45, NL = R(8) * 8 - 3, MW = 0.8 + R(9) * 0.35, BA = R(10) * 5 - 2, HV = hs % 4, BV = (hs >>> 5) % 3;
     const sk = (k) => shade(skin, k), hr = (k) => shade(hair, k);
+const W = 55 * FW, J = 32 * JW, CY = 177 + CH;                           // latimea fetei, a falcii, lungimea barbiei
     const cx = 128;
     // tricoul si umerii
     let gr = g.createLinearGradient(0, 180, 0, 256); gr.addColorStop(0, shade(kit, 0.18)); gr.addColorStop(1, shade(kit, -0.35));
@@ -2072,11 +2076,11 @@ function portrait(d) {
     if (st === 'afro') { gr = g.createRadialGradient(cx - 20, 50, 10, cx, 78, 86); gr.addColorStop(0, hr(0.15)); gr.addColorStop(1, hr(-0.2)); g.fillStyle = gr; g.beginPath(); g.ellipse(cx, 78, 82, 70, 0, 0, Math.PI * 2); g.fill(); }
     // urechile
     for (const s of [-1, 1]) {
-      g.fillStyle = sk(-0.12); g.beginPath(); g.ellipse(cx + s * 54, 114, 10, 18, s * 0.15, 0, Math.PI * 2); g.fill();
-      g.fillStyle = sk(-0.32); g.beginPath(); g.ellipse(cx + s * 55, 115, 4.5, 10, s * 0.15, 0, Math.PI * 2); g.fill();
+      g.fillStyle = sk(-0.12); g.beginPath(); g.ellipse(cx + s * (W - 1), 114, 10, 16 + R(11) * 5, s * 0.15, 0, Math.PI * 2); g.fill();
+      g.fillStyle = sk(-0.32); g.beginPath(); g.ellipse(cx + s * W, 115, 4.5, 10, s * 0.15, 0, Math.PI * 2); g.fill();
     }
     // fata: frunte lata, pometi, falca patrata, barbie
-    const face = () => { g.beginPath(); g.moveTo(cx, 34); g.bezierCurveTo(cx + 40, 34, cx + 56, 60, cx + 55, 100); g.bezierCurveTo(cx + 54, 130, cx + 46, 150, cx + 32, 164); g.quadraticCurveTo(cx + 18, 176, cx, 177); g.quadraticCurveTo(cx - 18, 176, cx - 32, 164); g.bezierCurveTo(cx - 46, 150, cx - 54, 130, cx - 55, 100); g.bezierCurveTo(cx - 56, 60, cx - 40, 34, cx, 34); g.closePath(); };
+    const face = () => { g.beginPath(); g.moveTo(cx, 34); g.bezierCurveTo(cx + W * 0.73, 34, cx + W * 1.02, 60, cx + W, 100); g.bezierCurveTo(cx + W * 0.98, 130, cx + J * 1.44, 150, cx + J, CY - 13); g.quadraticCurveTo(cx + 18, CY - 1, cx, CY); g.quadraticCurveTo(cx - 18, CY - 1, cx - J, CY - 13); g.bezierCurveTo(cx - J * 1.44, 150, cx - W * 0.98, 130, cx - W, 100); g.bezierCurveTo(cx - W * 1.02, 60, cx - W * 0.73, 34, cx, 34); g.closePath(); };
     gr = g.createRadialGradient(cx - 14, 90, 8, cx, 110, 80); gr.addColorStop(0, sk(0.12)); gr.addColorStop(0.65, sk(0)); gr.addColorStop(1, sk(-0.28));
     g.fillStyle = gr; face(); g.fill();
     g.save(); face(); g.clip();
@@ -2086,7 +2090,9 @@ function portrait(d) {
     // barba nerasa la toti + barba adevarata
     const jaw = (a) => { g.fillStyle = a; g.beginPath(); g.moveTo(cx - 54, 112); g.bezierCurveTo(cx - 50, 150, cx - 30, 176, cx, 178); g.bezierCurveTo(cx + 30, 176, cx + 50, 150, cx + 54, 112); g.lineTo(cx + 44, 120); g.bezierCurveTo(cx + 38, 150, cx + 20, 160, cx, 160); g.bezierCurveTo(cx - 20, 160, cx - 38, 150, cx - 44, 120); g.closePath(); g.fill(); };
     g.filter = 'blur(3px)'; jaw('rgba(40,28,20,0.12)');
-    if (d.b) { jaw(hr(0) + 'd8'); g.beginPath(); g.ellipse(cx, 166, 22, 13, 0, 0, Math.PI * 2); g.fill(); g.beginPath(); g.ellipse(cx, 139, 17, 5, 0, 0, Math.PI * 2); g.fill(); }
+    if (d.b && BV === 0) { jaw(hr(0) + 'd8'); g.beginPath(); g.ellipse(cx, CY - 11, 22, 13, 0, 0, Math.PI * 2); g.fill(); g.beginPath(); g.ellipse(cx, 139, 17, 5, 0, 0, Math.PI * 2); g.fill(); }   // barba plina
+    if (d.b && BV === 1) { g.fillStyle = hr(0) + 'e0'; g.beginPath(); g.ellipse(cx, CY - 9, 14, 12, 0, 0, Math.PI * 2); g.fill(); g.beginPath(); g.ellipse(cx, 139, 16, 5, 0, 0, Math.PI * 2); g.fill(); }   // cioc + mustata
+    if (d.b && BV === 2) jaw(hr(0) + '70');                                                                                                     // barba scurta
     g.filter = 'none';
     // parul de pe cap
     const hairTop = (alpha) => {
@@ -2099,19 +2105,22 @@ function portrait(d) {
     };
     g.restore();
     if (st === 'short' || st === 'long' || st === 'bun') hairTop(1);
+    if (st === 'short' && HV === 1) { g.fillStyle = hr(0.05); g.beginPath(); g.moveTo(cx - 30, 52); g.quadraticCurveTo(cx - 4, 8, cx + 34, 40); g.quadraticCurveTo(cx + 8, 34, cx - 30, 52); g.fill(); }   // freza ridicata in fata
+    if (st === 'short' && HV === 2) { g.strokeStyle = sk(-0.05); g.lineWidth = 2.5; g.beginPath(); g.moveTo(cx - 22, 34); g.lineTo(cx - 26, 62); g.stroke(); }                     // carare
+    if (st === 'short' && HV === 3) { g.fillStyle = hr(0.25); for (let i = 0; i < 70; i++) { const a = Math.PI + (i / 70) * Math.PI, rr = 40 + (i % 3) * 6; g.beginPath(); g.arc(cx + Math.cos(a) * rr * 1.05, 72 + Math.sin(a) * rr * 0.9, 3.2, 0, 7); g.fill(); } }   // par cret
     if (st === 'buzz') hairTop(0.72);
     if (st === 'bun') { g.fillStyle = hr(0); g.beginPath(); g.arc(cx, 26, 15, 0, Math.PI * 2); g.fill(); }
     if (st === 'afro') { g.fillStyle = hr(-0.05); g.beginPath(); g.moveTo(cx - 60, 96); g.bezierCurveTo(cx - 66, 40, cx - 30, 22, cx, 22); g.bezierCurveTo(cx + 30, 22, cx + 66, 40, cx + 60, 96); g.lineTo(cx + 50, 84); g.quadraticCurveTo(cx, 54, cx - 50, 84); g.closePath(); g.fill(); }
     if (st === 'bald') { g.save(); face(); g.clip(); gr = g.createRadialGradient(cx - 16, 50, 2, cx - 16, 50, 26); gr.addColorStop(0, 'rgba(255,255,255,0.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(cx - 50, 20, 70, 60); g.restore(); }
     // sprancenele
     g.strokeStyle = hr(-0.05); g.lineCap = 'round';
-    for (const s of [-1, 1]) { g.lineWidth = 5.5; g.beginPath(); g.moveTo(cx + s * 9, 93); g.quadraticCurveTo(cx + s * 22, 86, cx + s * 36, 91); g.stroke(); }
+    for (const s of [-1, 1]) { g.lineWidth = 4 + R(12) * 3.5; g.beginPath(); g.moveTo(cx + s * 9 * ES, 93 + BA); g.quadraticCurveTo(cx + s * 22 * ES, 86 - BA, cx + s * 36 * ES, 91 + BA * 0.5); g.stroke(); }
     // ochii
     const iris = ['#5a3a22', '#3b2414', '#3f6d8f', '#5c7a3c', '#2d1c10'][seed % 5];
     for (const s of [-1, 1]) {
-      const ex = cx + s * 21, ey = 106;
+      const ex = cx + s * 21 * ES, ey = 106;
       g.fillStyle = sk(-0.18); g.beginPath(); g.ellipse(ex, ey - 2, 13, 7, 0, 0, Math.PI * 2); g.fill();          // umbra orbitei
-      g.fillStyle = '#f6f3ec'; g.beginPath(); g.moveTo(ex - 10, ey); g.quadraticCurveTo(ex, ey - 7, ex + 10, ey); g.quadraticCurveTo(ex, ey + 5, ex - 10, ey); g.fill();
+      g.fillStyle = '#f6f3ec'; g.beginPath(); g.moveTo(ex - 10 * EZ, ey); g.quadraticCurveTo(ex, ey - 7 * EZ, ex + 10 * EZ, ey); g.quadraticCurveTo(ex, ey + 5 * EZ, ex - 10 * EZ, ey); g.fill();
       g.save(); g.clip(); g.fillStyle = iris; g.beginPath(); g.arc(ex + s * 0.5, ey - 0.5, 5, 0, Math.PI * 2); g.fill();
       g.fillStyle = '#0a0a0a'; g.beginPath(); g.arc(ex + s * 0.5, ey - 0.5, 2.3, 0, Math.PI * 2); g.fill();
       g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(ex + 1.8, ey - 2.3, 1.3, 0, Math.PI * 2); g.fill(); g.restore();
@@ -2121,20 +2130,26 @@ function portrait(d) {
     // nasul
     g.strokeStyle = sk(-0.3); g.lineWidth = 2.2; g.beginPath(); g.moveTo(cx - 5, 104); g.quadraticCurveTo(cx - 8, 120, cx - 9, 128); g.stroke();
     gr = g.createLinearGradient(cx - 4, 0, cx + 6, 0); gr.addColorStop(0, 'rgba(255,255,255,0.0)'); gr.addColorStop(1, 'rgba(255,255,255,0.22)'); g.fillStyle = gr; g.fillRect(cx - 2, 104, 7, 24);
-    g.fillStyle = sk(-0.22); g.beginPath(); g.ellipse(cx, 131, 12, 5, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = sk(-0.5); for (const s of [-1, 1]) { g.beginPath(); g.ellipse(cx + s * 5, 132, 3, 1.8, 0, 0, Math.PI * 2); g.fill(); }
-    g.fillStyle = sk(0.08); g.beginPath(); g.ellipse(cx, 127, 6, 4, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = sk(-0.22); g.beginPath(); g.ellipse(cx, 131 + NL, 12 * NW, 5, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = sk(-0.5); for (const s of [-1, 1]) { g.beginPath(); g.ellipse(cx + s * 5 * NW, 132 + NL, 3, 1.8, 0, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = sk(0.08); g.beginPath(); g.ellipse(cx, 127 + NL, 6 * NW, 4, 0, 0, Math.PI * 2); g.fill();
     // gura
-    g.fillStyle = shade(skin, -0.3); g.beginPath(); g.moveTo(cx - 15, 147); g.quadraticCurveTo(cx, 143, cx + 15, 147); g.quadraticCurveTo(cx, 156, cx - 15, 147); g.fill();
-    g.strokeStyle = 'rgba(55,20,15,0.85)'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx - 15, 147); g.quadraticCurveTo(cx, 150, cx + 15, 147); g.stroke();
+    const mw = 15 * MW, smile = R(13) > 0.6 ? 3 : 0;
+    g.fillStyle = shade(skin, -0.3); g.beginPath(); g.moveTo(cx - mw, 147); g.quadraticCurveTo(cx, 143, cx + mw, 147); g.quadraticCurveTo(cx, 156 + smile, cx - mw, 147); g.fill();
+    g.strokeStyle = 'rgba(55,20,15,0.85)'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx - mw, 147 - smile * 0.4); g.quadraticCurveTo(cx, 150 + smile, cx + mw, 147 - smile * 0.4); g.stroke();
     g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.ellipse(cx, 152, 8, 2, 0, 0, Math.PI * 2); g.fill();
     if (d.b) { g.filter = 'blur(1.5px)'; g.fillStyle = hr(0) + 'e0'; g.beginPath(); g.moveTo(cx - 18, 145); g.quadraticCurveTo(cx, 134, cx + 18, 145); g.quadraticCurveTo(cx, 140, cx - 18, 145); g.fill(); g.filter = 'none'; }
     const url = cv.toDataURL('image/png'); PORTRAITS.set(key, url); return url;
-  } catch (_) { PORTRAITS.set(key, ''); return ''; }
-}function cardHTML(d, role, big, slot) {
+  } catch (e) { window.__perr = String(e.stack || e); PORTRAITS.set(key, ''); return ''; }
+}function cardMeta(d) {                                    // steagul tarii si culorile clubului, sub nota (ca pe cardurile adevarate)
+  const f = d.from && findClub(d.from); if (!f) return '';
+  const k = f.club.kit;
+  return `<span class="c-meta"><b>${f.country.flag}</b><i style="background:linear-gradient(135deg, ${hex(k[0])} 0 50%, ${hex(k[1] === k[0] ? k[3] : k[1])} 50% 100%)"></i></span>`;
+}
+function cardHTML(d, role, big, slot) {
   const o = cardOvr(d, role), skin = hex(SKIN[d.t] ?? SKIN[0]), hair = d.s === 'bald' ? 'transparent' : hex(d.h ?? 0x18120e);
   const stats = big ? `<div class="c-stats"><span><b>${d.spd}</b>PAC</span><span><b>${d.dri}</b>DRI</span><span><b>${d.sho}</b>SHO</span><span><b>${d.def}</b>${role === 'G' ? 'REF' : 'DEF'}</span><span><b>${d.pas}</b>PAS</span><span><b>${Math.round((d.spd + d.def) / 2)}</b>PHY</span></div>` : '';
-  return `<div class="card ${d.winter ? 'sc-' + d.winter : cardTier(o)}">${d.lvl ? `<span class="c-lvl dl${d.lvl}">◆${d.lvl}</span>` : ''}${d.train ? `<span class="c-tr">🏋${d.train}</span>` : ''}<span class="c-ovr">${o}</span><span class="c-pos">${slot != null ? curForm().s[slot].pos : POS_RO[role]}</span>${(() => { const ph = portrait(d); return ph ? `<span class="c-av ph" style="background-image:url(${ph})"></span>` : `<span class="c-av" style="background:${skin}"><i style="background:${hair}"></i></span>`; })()}${stats}<span class="c-name">${d.name}</span></div>`;
+  return `<div class="card ${d.winter ? 'sc-' + d.winter : cardTier(o)}">${d.lvl ? `<span class="c-lvl dl${d.lvl}">◆${d.lvl}</span>` : ''}${d.train ? `<span class="c-tr">🏋${d.train}</span>` : ''}<span class="c-ovr">${o}</span><span class="c-pos">${slot != null ? curForm().s[slot].pos : POS_RO[role]}</span>${cardMeta(d)}${(() => { const ph = portrait(d); return ph ? `<span class="c-av ph" style="background-image:url(${ph})"></span>` : `<span class="c-av" style="background:${skin}"><i style="background:${hair}"></i></span>`; })()}${stats}<span class="c-name">${d.name}</span></div>`;
 }
 function renderHome() {
   const team = squad[myTeam], pitch = $('hmPitch'); let sum = 0;
@@ -2565,8 +2580,8 @@ function addToCollection(entry) { const c = entry.fod ? entry : { uid: prog.uid+
 function buyPlayerPack() {
   if (prog.gems < PLAYER_PACK_PRICE) return toast('Îți mai trebuie ' + (PLAYER_PACK_PRICE - prog.gems).toLocaleString('ro-RO') + ' 💎', 3);
   prog.gems -= PLAYER_PACK_PRICE; updateGems();
-  const p = pickWeighted(80, packCap()), c = addToCollection(p);
-  openPlayerReveal(p.country, p.club, cardD(c), p.role);
+  const got = [0, 1, 2].map(() => { const p = pickWeighted(80, packCap()), c = addToCollection(p); return { country: p.country, club: p.club, d: cardD(c), role: p.role }; });
+  openPackReveal(got);                                    // 3 jucatori intr-un pachet
 }
 function giveAcademyPack() { const c = academyCard(); prog.coll.push(c); saveProg(); return c; }
 // training: folosesti un tanar de la academie (cel mai slab) ca sa cresti un jucator din echipa
@@ -2778,16 +2793,18 @@ $('romPanel').addEventListener('click', (e) => {
   if (e.target.closest('#rmPack')) buyRot(false);
   if (e.target.closest('#rmBack')) { $('romPanel').classList.add('hidden'); showHome(); }
 });
-$('hmRom').addEventListener('click', openRom);function openShop() { renderDayPack(); const r = packRot(); ROT_GEMS = r.rom ? 5000 : 3500; $('spRot').querySelector('.pr').textContent = ROT_GEMS.toLocaleString('ro-RO') + ' 💎'; $('spPlayer').querySelector('.pr').textContent = PLAYER_PACK_PRICE.toLocaleString('ro-RO') + ' 💎'; $('spRotT').textContent = r.ic + ' ' + r.n; $('csRotT').textContent = r.ic + ' ' + r.n; document.querySelectorAll('.rot-left').forEach((el) => { el.textContent = 'se schimbă în ' + r.left + (r.left === 1 ? ' zi' : ' zile'); }); $('shopPanel').classList.remove('hidden'); updateGems(); $('spCount').textContent = prog.coll.length + ' carduri'; $('spRange').textContent = 'un jucător adevărat, nota 80–' + packCap(); }
+$('hmRom').addEventListener('click', openRom);function openShop() { renderDayPack(); const r = packRot(); ROT_GEMS = r.rom ? 5000 : 3500; $('spRot').querySelector('.pr').textContent = ROT_GEMS.toLocaleString('ro-RO') + ' 💎'; $('spPlayer').querySelector('.pr').textContent = PLAYER_PACK_PRICE.toLocaleString('ro-RO') + ' 💎'; $('spRotT').textContent = r.ic + ' ' + r.n; $('csRotT').textContent = r.ic + ' ' + r.n; document.querySelectorAll('.rot-left').forEach((el) => { el.textContent = 'se schimbă în ' + r.left + (r.left === 1 ? ' zi' : ' zile'); }); $('shopPanel').classList.remove('hidden'); updateGems(); $('spCount').textContent = prog.coll.length + ' carduri'; $('spRange').textContent = '3 jucători adevărați, nota 80–' + packCap(); }
 $('spPlayer').addEventListener('click', buyPlayerPack);
 $('spTeams').addEventListener('click', () => { $('shopPanel').classList.add('hidden'); openPacks(); });
 $('spColl').addEventListener('click', () => openCollection(null));
 $('spSell').addEventListener('click', () => openSell());
 $('spBack').addEventListener('click', () => { $('shopPanel').classList.add('hidden'); showHome(); });
 // deschiderea unui pachet de jucator: steagul tarii clubului -> cardul -> "adaugat in colectie"
-function openPlayerReveal(country, clubId, d, role) {
-  poData = { player: true, country, club: findClub(clubId).club, d, role }; poStep = 0;
-  $('packOpen').classList.remove('hidden'); initAudio(); sfx.whistle(); poNext();
+function openPlayerReveal(country, clubId, d, role) { openPackReveal([{ country, club: clubId, d, role }]); }
+function openPackReveal(list) {                            // pachetul: il atingi ca sa-l deschizi, apoi jucatorii de la cel mai bun la cel mai slab
+  const L = list.map((x) => ({ country: x.country, club: findClub(x.club).club, d: x.d, role: x.role, ovr: cardOvr(x.d, x.role) })).sort((a, b) => b.ovr - a.ovr);
+  poData = { player: true, list: L, phase: 'pack', k: 0 }; poStep = 0;
+  $('packOpen').classList.remove('gold', 'silver'); $('packOpen').classList.remove('hidden'); initAudio(); poNext();
 }
 
 // ecranul Versus AI: provocarile (cu tinta si gemuri) si meciul
@@ -2849,18 +2866,34 @@ function poNext() {                                       // 1) steagul tarii  2
   poStep++; if (poStep < 3) poTimer = setTimeout(poNext, 2300);
 }
 $('packOpen').addEventListener('click', () => poNext());
-function poNextPlayer() {                                 // pachet de jucator: tara -> pozitia -> echipa -> jucatorul -> adaugat
-  const { country, club, d, role } = poData, st = $('poStage'), ovr = cardOvr(d, role), gold = ovr >= GOLD_FROM;
-  $('packOpen').classList.toggle('gold', gold); $('packOpen').classList.toggle('silver', !gold);   // aur pentru 93+, argint pentru restul
-  const ab = POS_RO[role];
-  if (poStep === 0) st.innerHTML = `<div class="po-flag">${country.flag}</div><div class="po-name">${country.name.toUpperCase()}</div>`;
-  else if (poStep === 1) st.innerHTML = `<div class="po-pos">${ab}</div><div class="po-name">${POS_FULL[ab].toUpperCase()}</div>`;
-  else if (poStep === 2) { const t = buildTeam(club); st.innerHTML = `<div class="po-team"><i class="badge" style="${badgeCss(t)}"></i><h2>${club.name}</h2></div>`; }
-  else if (poStep === 3) { st.innerHTML = '<div class="po-tier">' + (gold ? '✨ CARD DE AUR ✨' : '🥈 Card de argint') + '</div><div class="po-card' + (gold ? ' shine' : '') + '">' + cardHTML(d, role, true) + '</div>'; sfx.goal(); if (gold) { confetti(0, 0); setTimeout(() => sfx.goal(), 600); } }
-  else if (poStep === 4) st.innerHTML = `<div class="po-team"><h2>${d.name} · ${cardOvr(d, role)}</h2><p>✅ Adăugat în colecție! Ca să-l pui în echipă: atinge un card pe ecranul principal → 🔄 Înlocuiește</p></div>`;
-  else { $('packOpen').classList.add('hidden'); $('packOpen').classList.remove('gold', 'silver'); if (!$('shopPanel').classList.contains('hidden')) openShop(); return; }
-  if (poStep < 3) sfx.kick(0.25);
-  poStep++; if (poStep < 5) poTimer = setTimeout(poNext, poStep <= 3 ? 1600 : 2300);
+function poNextPlayer() {
+  const P = poData, st = $('poStage'), best = P.list[0], gold = best.ovr >= GOLD_FROM;
+  const close = () => { $('packOpen').classList.add('hidden'); $('packOpen').classList.remove('gold', 'silver'); if (!$('shopPanel').classList.contains('hidden')) openShop(); };
+  if (P.phase === 'pack') {                                // 1) pachetul inchis: il atingi
+    st.innerHTML = `<div class="po-pack${gold ? ' g' : ''}"><div class="pp-in"><b>FOTBAL 3D</b><span>${P.list.length > 1 ? P.list.length + ' JUCĂTORI' : '1 JUCĂTOR'}</span><i>⚽</i></div></div><div class="po-hint">👆 Atinge pachetul ca să-l deschizi</div>`;
+    P.phase = 'open'; return;
+  }
+  if (P.phase === 'open') { st.querySelector('.po-pack')?.classList.add('tear'); sfx.kick(0.5); P.phase = 'walk'; poStep = 0; poTimer = setTimeout(poNext, 650); return; }
+  if (P.phase === 'walk') {                                // 2) cel mai bun: tara -> pozitia -> echipa -> cardul
+    const { country, club, d, role } = best, ab = POS_RO[role];
+    $('packOpen').classList.toggle('gold', gold); $('packOpen').classList.toggle('silver', !gold);
+    if (poStep === 0) st.innerHTML = `<div class="po-flag">${country.flag}</div><div class="po-name">${country.name.toUpperCase()}</div>`;
+    else if (poStep === 1) st.innerHTML = `<div class="po-pos">${ab}</div><div class="po-name">${POS_FULL[ab].toUpperCase()}</div>`;
+    else if (poStep === 2) { const t = buildTeam(club); st.innerHTML = `<div class="po-team"><i class="badge" style="${badgeCss(t)}"></i><h2>${club.name}</h2></div>`; }
+    else { st.innerHTML = '<div class="po-tier">' + (gold ? '✨ CARD DE AUR ✨' : best.ovr >= 88 ? '💜 CARD SPECIAL' : '🥈 Card de argint') + '</div><div class="po-card' + (gold ? ' shine' : '') + '">' + cardHTML(d, role, true) + '</div>'; sfx.goal(); if (gold) { confetti(0, 0); setTimeout(() => sfx.goal(), 600); } P.phase = P.list.length > 1 ? 'rest' : 'done'; P.k = 1; return; }
+    if (poStep < 3) sfx.kick(0.25);
+    poStep++; poTimer = setTimeout(poNext, 1500); return;
+  }
+  if (P.phase === 'rest') {                                // 3) ceilalti, pe rand
+    const x = P.list[P.k];
+    if (x) { $('packOpen').classList.remove('gold'); $('packOpen').classList.add('silver'); st.innerHTML = `<div class="po-tier">${P.k + 1} / ${P.list.length}</div><div class="po-card">${cardHTML(x.d, x.role, true)}</div>`; sfx.kick(0.4); P.k++; poTimer = setTimeout(poNext, 1800); return; }
+    P.phase = 'done';
+  }
+  if (P.phase === 'done') {                                // 4) toti jucatorii din pachet
+    st.innerHTML = `<div class="po-team"><h2>${P.list.length > 1 ? '🎉 Jucătorii tăi noi' : best.d.name + ' · ' + best.ovr}</h2>${P.list.length > 1 ? `<div class="po-sum">${P.list.map((x) => cardHTML(x.d, x.role).replace('class="card ', 'class="card cl-card ')).join('')}</div>` : ''}<p>✅ Adăugat în colecție! Ca să-l pui în echipă: atinge un card pe ecranul principal → 🔄 Înlocuiește</p></div>`;
+    P.phase = 'close'; return;
+  }
+  close();
 }
 // ---------- sezoane lunare: in fiecare luna un sezon nou, cu tema lui, 3 jocuri, jetoane si premii ----------
 // Jocurile sunt mereu aceleasi 3 tipuri (tinte la lovituri libere, slalom, penalty cu portar mai bun), dar cu tema lunii.
@@ -3483,6 +3516,26 @@ if (new URLSearchParams(location.search).has('clubtest')) {    // test: toate ec
   } catch (e) { res.push('ERR ' + e.stack); }
   const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = res.join(' | '); document.body.append(pre);
 }
+if (new URLSearchParams(location.search).has('pack3test')) {   // test: pachet cu 3 jucatori, deschis prin atingeri
+  const res = [], saved = JSON.stringify(prog);
+  setTimeout(() => {
+    try {
+      prog.gems = 4000; prog.coll = []; showHome(); openShop(); $('spPlayer').click();
+      res.push('colectie=' + prog.coll.length + ' faza=' + poData.phase + ' pachet=' + !!$('poStage').querySelector('.po-pack'));
+      const phases = []; for (let i = 0; i < 14 && !$('packOpen').classList.contains('hidden'); i++) { clearTimeout(poTimer); poNext(); phases.push(poData.phase + (poData.phase === 'walk' ? poStep : '')); }
+      res.push('pasi: ' + phases.join(' > ') + ' | inchis=' + $('packOpen').classList.contains('hidden') + ' note=' + poData.list.map((x) => x.ovr).join(','));
+    } catch (e) { res.push('ERR ' + e.stack); }
+    prog = JSON.parse(saved); saveProg();
+    const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = res.join(' | '); document.body.append(pre);
+  }, 0);
+}
+{ const ps = new URLSearchParams(location.search).get('packstage'); if (ps) setTimeout(() => {   // poze: pachetul inchis / rezumatul
+  prog.gems = 4000; showHome(); openShop(); $('spPlayer').click();
+  if (ps === 'sum') for (let i = 0; i < 9 && poData.phase !== 'close'; i++) { clearTimeout(poTimer); poNext(); }
+  clearTimeout(poTimer);
+}, 0); }
+if (new URLSearchParams(location.search).has('cardshot')) setTimeout(() => { showHome(); showCardBig(9); }, 0);
+if (new URLSearchParams(location.search).has('perr')) setTimeout(() => { showHome(); const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = window.__perr || 'ok'; document.body.append(pre); }, 0);
 if (new URLSearchParams(location.search).has('ranktest')) {    // test: ligi, steluțe, protectoare, FC Champion
   const res = [], saved = JSON.stringify(prog);
   setTimeout(() => {
