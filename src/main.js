@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 77;
+const BUILD = 78;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -712,13 +712,15 @@ function move(p, dx, dz, speed, dt) {
   let ax = dx * speed - p.vx, az = dz * speed - p.vz;
   const cur = Math.hypot(p.vx, p.vz), want = Math.hypot(dx, dz) * speed;
   // ca un om: accelereaza treptat, franeaza mai repede, iar din fuga mare schimba greu directia
-  const turnPen = cur > 4 && want > 0.5 ? (1 - Math.max(0, (dx * p.vx + dz * p.vz) / (cur * Math.hypot(dx, dz)))) * 0.35 : 0;
-  const al = Math.hypot(ax, az), mx = (want < cur ? 15 : 9.5) * (1 - turnPen) * dt;
+  const mine = p.human && p.human.ctrl === p;                // jucatorul tau asculta imediat de joystick
+  const turnPen = !mine && cur > 4 && want > 0.5 ? (1 - Math.max(0, (dx * p.vx + dz * p.vz) / (cur * Math.hypot(dx, dz)))) * 0.35 : 0;
+  const al = Math.hypot(ax, az), mx = (mine ? (want < cur ? 30 : 24) : (want < cur ? 15 : 9.5) * (1 - turnPen)) * dt;
   if (al > mx) { ax *= mx / al; az *= mx / al; }
   p.vx += ax; p.vz += az;
   p.x = clamp(p.x + p.vx * dt, -HALF_L - 3, HALF_L + 3); p.z = clamp(p.z + p.vz * dt, -HALF_W - 2.5, HALF_W + 2.5);
   const sp = Math.hypot(p.vx, p.vz);
-  if (sp > 0.8) face(p, p.vx / sp, p.vz / sp, Math.min(1, 11 * dt));
+  if (mine && want > 0.5) face(p, dx, dz, Math.min(1, 22 * dt));   // se uita unde impingi, nu unde inca aluneca
+  else if (sp > 0.8) face(p, p.vx / sp, p.vz / sp, Math.min(1, 11 * dt));
 }
 function face(p, dx, dz, k = 1) {
   let fx = p.fx + (dx - p.fx) * k, fz = p.fz + (dz - p.fz) * k;
@@ -1109,7 +1111,9 @@ function updateHuman(h, dt) {
     h.swT -= dt;                                       // schimbare automata pe aparatorul cel mai apropiat de minge
     if (h.swT <= 0 && !(ball.owner && ball.owner.team === h.team) && ball.passTarget !== p) {
       h.swT = 0.5;
-      let near = null, nd = Math.hypot(p.x - ball.x, p.z - ball.z) - 5;
+      const myD = Math.hypot(p.x - ball.x, p.z - ball.z);
+      // cand tii joystick-ul, nu-ti schimbam jucatorul decat daca e foarte departe de minge (altfel ai misca pe altcineva)
+      let near = null, nd = il ? (myD > 18 ? myD - 12 : -1) : myD - 5;
       for (const q of players) {
         if (q.team !== h.team || q.isGK || q === p || q.stunT > 0) continue;
         const d = Math.hypot(q.x - ball.x, q.z - ball.z); if (d < nd) { nd = d; near = q; }
@@ -1483,7 +1487,7 @@ function syncGfx(dt) {
     p.turn = (p.turn || 0) + ((dt > 0 ? dAng / dt : 0) - (p.turn || 0)) * Math.min(1, 8 * dt);
     // corpul se roteste lin spre directia dorita (nu se intoarce dintr-o data, ca un robot)
     if (p.visAng == null) p.visAng = ang;
-    const dv = Math.atan2(Math.sin(ang - p.visAng), Math.cos(ang - p.visAng)), tr = p.kickT > 0 || p.diveT > 0 ? 22 : 9 + Math.hypot(p.vx, p.vz) * 0.4;
+    const dv = Math.atan2(Math.sin(ang - p.visAng), Math.cos(ang - p.visAng)), tr = p.kickT > 0 || p.diveT > 0 || (p.human && p.human.ctrl === p) ? 22 : 9 + Math.hypot(p.vx, p.vz) * 0.4;
     p.visAng += dv * Math.min(1, tr * dt);
     p.group.rotation.y = p.visAng;
     const sp = Math.hypot(p.vx, p.vz), run = Math.min(1, sp / 7);
@@ -3677,6 +3681,25 @@ if (new URLSearchParams(location.search).has('benchtest') || new URLSearchParams
     } catch (e) { res.push('ERR ' + e.stack); }
     if (!shot) { prog = JSON.parse(saved); saveProg(); applyClubs(clubIds); }
     const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = res.join(' | '); if (!shot) document.body.append(pre);
+  }, 0);
+}
+if (new URLSearchParams(location.search).has('sticktest')) {   // test: cat de repede asculta jucatorul tau de joystick
+  const res = [];
+  setTimeout(() => {
+    try {
+      const dt = 1 / 60, T = (n) => { for (let i = 0; i < n; i++) tick(dt, 0); };
+      startMatch(1); T(60); const h = humans[0], p = squad[myTeam][6]; ball.owner = null; ball.freeKick = null; setOwner(squad[myTeam][2]); h.ctrl = p; p.x = 0; p.z = 0;
+      for (const q of players) if (q !== p) { q.x = -40; q.z = 30; }
+      const o = squad[1 - myTeam][9]; o.x = 6; o.z = -9; ball.owner = null; setOwner(o); o.holdT = 99;
+      LOCAL.stick.x = 1; LOCAL.stick.z = 0; LOCAL.stick.mag = 1; T(90);
+      const v0 = p.vx; LOCAL.stick.x = -1; let t = 0; while (p.vx > 0 && t < 3) { T(1); t += dt; }
+      let tf = 0; while (p.fx > -0.9 && tf < 3) { T(1); tf += dt; }
+      LOCAL.stick.x = 0; LOCAL.stick.z = -1; let t2 = 0; while (p.vz > -2 && t2 < 3) { T(1); t2 += dt; }
+      res.push('control pastrat=' + (h.ctrl === p) + ' fx=' + p.fx.toFixed(2) + ' vx=' + p.vx.toFixed(1) + ' vz=' + p.vz.toFixed(1) + ' stun=' + p.stunT + ' state=' + game.state);
+      res.push('viteza=' + v0.toFixed(1) + ' intoarcere completa in ' + t.toFixed(2) + 's, privire in +' + tf.toFixed(2) + 's, viraj 90° in ' + t2.toFixed(2) + 's');
+      LOCAL.stick.mag = 0;
+    } catch (e) { res.push('ERR ' + e.stack); }
+    const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = res.join(' | '); document.body.append(pre);
   }, 0);
 }
 if (new URLSearchParams(location.search).has('ranktest')) {    // test: ligi, steluțe, protectoare, FC Champion
