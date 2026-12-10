@@ -448,7 +448,13 @@ function faceTexture(skinHex, hairHex, seed, beard) {
 }
 
 // frizuri: 'short' (implicit), 'buzz' (tuns scurt), 'bald' (ras), 'long' (par lung), 'bun' (coc), 'afro' (par cret bogat)
-function addHair(body, add, style, hairMat) {
+// par cu volum: fiecare punct al calotei e impins putin in afara, la intamplare (suvite), nu o casca neteda
+function tufty(geo, amt) { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i), k = 1 + (Math.random() - 0.3) * amt; p.setXYZ(i, v.x * k, v.y * k, v.z * k); } geo.computeVertexNormals(); return geo; }
+function addHair(body, add, style, hairMat, beard) {
+  if (!G.hairFull) {
+    G.hairFull = tufty(new THREE.SphereGeometry(0.131, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.6), 0.07);   // calota care coboara la ceafa
+    G.beard3 = tufty(new THREE.SphereGeometry(0.127, 24, 10, Math.PI * 0.08, Math.PI * 0.84, Math.PI * 0.56, Math.PI * 0.34), 0.09);
+  }
   if (!G.afro) {
     G.afro = new THREE.SphereGeometry(0.17, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6);
     G.longBack = new THREE.CapsuleGeometry(0.1, 0.16, 3, 8);
@@ -460,8 +466,8 @@ function addHair(body, add, style, hairMat) {
   if (style === 'bald') return;
   // calota de par e inclinata spre spate, ca sa lase fruntea si ochii liberi
   if (style === 'afro') { const a = add(G.afro, hairMat, 0, 1.75, -0.02); a.scale.set(1, 1.05, 1); a.rotation.x = -0.4; return; }
-  const cap = add(G.hair, hairMat, 0, 1.735, -0.008);
-  cap.rotation.x = -0.45;
+  const cap = add(style === 'buzz' ? G.hair : G.hairFull, hairMat, 0, 1.735, -0.01);
+  cap.rotation.x = style === 'buzz' ? -0.45 : -0.62;                                                // fruntea libera, parul acopera spatele capului
   cap.scale.set(style === 'buzz' ? 0.955 : 1.0, style === 'buzz' ? 1.08 : 1.15, style === 'buzz' ? 1.0 : 1.05);
   if (style === 'long') add(G.longBack, hairMat, 0, 1.66, -0.08).scale.set(1.2, 1, 0.6);
   if (style === 'bun') add(G.bun, hairMat, 0, 1.87, -0.09);
@@ -480,7 +486,8 @@ export function makeHead({ skinTone, hair, num, style, beard }) {
   for (const sx of [-1, 1]) add(G.ear, skin2, sx * 0.118, 1.725, 0).scale.set(0.4, 1, 0.7);
   if (!G.jaw) G.jaw = new THREE.SphereGeometry(0.075, 16, 10);
   add(G.jaw, skin2, 0, 1.652, 0.02).scale.set(1.3, 0.62, 1.0);               // barbie puternica
-  addHair(null, add, style, mat(hair ?? 0x18120e));
+  const hm = new THREE.MeshStandardMaterial({ color: hair ?? 0x18120e, roughness: 0.78, metalness: 0.05 });   // par mat, cu putin luciu
+  addHair(null, add, style, hm, !!beard);
   return grp;
 }
 

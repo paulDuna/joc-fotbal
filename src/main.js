@@ -7,7 +7,7 @@ import { loadMannequin, makeMannequin, animateMannequin, attachHead, afterPose, 
 
 // versiunea codului: trebuie sa fie aceeasi cu "versiunea N" din meniu (index.html). Daca telefonul a luat
 // un meniu nou dar cod vechi (salvat), se reincarca singur o data.
-const BUILD = 75;
+const BUILD = 76;
 {
   const m = /versiunea (\d+)/.exec(document.body.textContent);
   try {
@@ -751,11 +751,11 @@ function kick(p, vx, vy, vz) {
 function doPass(p, m, dx, dz, through) {
   let sp = 21, vy = 0;
   if (m) {
-    const d0 = Math.hypot(m.x - p.x, m.z - p.z), lead = Math.min(1.1, d0 / Math.sqrt(100 + 12 * d0) * 0.9);   // trimisa acolo unde ajunge colegul
+    const d0 = Math.hypot(m.x - p.x, m.z - p.z), lead = Math.min(0.9, d0 / Math.sqrt(170 + 15 * d0) * 0.85);   // trimisa acolo unde ajunge colegul
     if (through) { dx = clamp(m.x + p.sign * (7 + d0 * 0.25), -HALF_L + 3, HALF_L - 3) - p.x; dz = clamp(m.z + m.vz * 0.8, -HALF_W + 2, HALF_W - 2) - p.z; }
     else { dx = m.x + m.vx * lead - p.x; dz = m.z + m.vz * lead - p.z; }
     const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
-    if (d > 30 || ball.cornerK === p) { vy = d > 30 ? 7 : 6; sp = d / (2 * vy / 9.81) * 0.9; } else sp = Math.sqrt(100 + 12 * d);  // pase pe jos: naturale, usor de primit
+    if (d > 30 || ball.cornerK === p) { vy = d > 30 ? 7 : 6; sp = d / (2 * vy / 9.81) * 0.9; } else sp = Math.sqrt(170 + 15 * d);  // pase pe jos: ferme, sa nu fie taiate usor
   }
   const e = rnd((1 - p.d.pas / 100) * 0.16), c = Math.cos(e), s = Math.sin(e);
   [dx, dz] = [dx * c - dz * s, dx * s + dz * c];
@@ -763,7 +763,7 @@ function doPass(p, m, dx, dz, through) {
   const off = !game.drill && m && ball.protectT <= 0 && m.x * p.sign > offLine[p.team] + 0.3;   // la antrenament nu e ofsaid
   const lineAtPass = offLine[p.team];
   kick(p, dx * sp, vy, dz * sp);
-  ball.passTarget = m || null; ball.offside = off ? m : null; ball.offLineX = lineAtPass;
+  ball.passTarget = m || null; ball.offside = off ? m : null; ball.offLineX = lineAtPass; ball.passProtT = m ? 0.22 : 0;   // prima clipa dupa pasa: adversarul de langa tine nu o poate opri din picior
 }
 
 function shoot(p, power, aimZ, ps) {                     // ps = sut puternic (mai rapid, mai jos)
@@ -857,8 +857,8 @@ function humanPassTarget(p, dx, dz) {
     if (m.team !== p.team || m === p) continue;
     const vx = m.x - p.x, vz = m.z - p.z, d = Math.hypot(vx, vz);
     if (d < 3 || d > 50 || (m.isGK && d > 25)) continue;
-    const cos = (vx * dx + vz * dz) / d; if (cos < 0.5) continue;
-    const sc = cos * 2 - d / 50;
+    const cos = (vx * dx + vz * dz) / d; if (cos < 0.45) continue;
+    const sc = cos * 2 - d / 50 + (laneClear(p, m) ? 0.6 : 0) - (nearestOpp(m).d < 2 ? 0.4 : 0);   // colegul liber, nu cel acoperit
     if (sc > bs) { bs = sc; best = m; }
   }
   return best;
@@ -1002,8 +1002,38 @@ function chaseBall(p, dt) {
   return d;
 }
 
-function updateAI(p, dt) {
+// ---------- cornere: atacantii intra in careu, fundasii ii marcheaza, apoi toti sar la minge ----------
+function setupCorner(team, x, z, taker) {
+  const s = Math.sign(x) || 1, gx = s * HALF_L, zs = Math.sign(z) || 1;
+  const atk = players.filter((q) => q.team === team && !q.isGK && q !== taker).sort((a, b) => (b.d.sho + b.d.def * 0.3) - (a.d.sho + a.d.def * 0.3));
+  const def = players.filter((q) => q.team !== team && !q.isGK);
+  const spots = [[5.5, zs * 2.5], [6.5, -zs * 3.5], [11, 0.5], [9, -zs * 7], [15, zs * 6], [17, -zs * 3]];   // prima bara, a doua bara, punctul de 11 m, marginea careului
+  const placed = [];
+  atk.forEach((q, i) => {
+    const sp = spots[i];
+    if (sp) { q.cornerSpot = [gx - s * sp[0], sp[1]]; placed.push(q); }
+    else q.cornerSpot = [gx - s * (34 + (i % 2) * 8), (i % 2 ? 1 : -1) * 10];        // 2-3 raman in spate, pentru contraatac
+  });
+  def.forEach((q, i) => {
+    const m = placed[i];
+    if (m) q.cornerSpot = [m.cornerSpot[0] + s * 0.9, m.cornerSpot[1] * 0.85];          // marcaj: intre atacant si poarta
+    else if (i === placed.length) q.cornerSpot = [gx - s * 1, zs * 3.2];                  // la prima bara
+    else q.cornerSpot = [gx - s * (20 + (i % 3) * 6), (i % 2 ? 1 : -1) * 6];
+  });
+  for (const q of players) if (q.cornerSpot) { q.x = q.cornerSpot[0] + rnd(0.6); q.z = q.cornerSpot[1] + rnd(0.6); q.vx = q.vz = 0; }
+  game.cornerSet = taker; game.cornerAir = 0;
+}
+function cornerAI(p, dt) {                                 // true = jucatorul e ocupat cu cornerul
+  if (game.cornerSet && ball.owner === game.cornerSet) { if (p.cornerSpot) { goTo(p, p.cornerSpot[0], p.cornerSpot[1], false, dt); return true; } return false; }
+  if (game.cornerAir > 0 && !ball.owner && ball.y > 0.4 && p.cornerSpot) {             // mingea zboara: cei din careu alearga unde cade
+    const y0 = ball.y - 1.8, t = (ball.vy + Math.sqrt(Math.max(0, ball.vy * ball.vy + 19.6 * y0))) / 9.8;
+    const lx = ball.x + ball.vx * t, lz = ball.z + ball.vz * t, dl = Math.hypot(p.x - lx, p.z - lz);
+    if (dl < 9) { goTo(p, lx, lz, true, dt); return true; }
+  }
+  return false;
+}function updateAI(p, dt) {
   if (ball.owner === p) return carrierAI(p, dt);
+  if (cornerAI(p, dt)) return;
   if (chasers[p.team] === p) {
     const d = chaseBall(p, dt), o = ball.owner;
     if (o && o.team !== p.team && !o.isGK && d < 1.6 && ball.protectT <= 0 && p.tackleCd <= 0 && Math.random() < dt * 2.2 * dk(p).tackle) {
@@ -1106,7 +1136,7 @@ function updateHuman(h, dt) {
 
 // ---------- minge ----------
 function updateBall(dt) {
-  ball.noPickT -= dt; ball.protectT -= dt; ball.trickT = (ball.trickT || 0) - dt;
+  ball.noPickT -= dt; ball.protectT -= dt; ball.trickT = (ball.trickT || 0) - dt; ball.passProtT = (ball.passProtT || 0) - dt;
   const px = ball.x;
   if (ball.owner && game.fkAim && game.fkAim.taker === ball.owner) {   // lovitura libera directa: mingea sta pe loc, executantul isi ia elan
     ball.vx = ball.vy = ball.vz = 0; ball.y = BALL_R; return px;
@@ -1158,13 +1188,15 @@ function pickups() {
     if (ball.noPick === p && ball.noPickT > 0) continue;
     const hands = p.isGK && inOwnBox(p);
     // cat de departe ajunge un jucator la minge (picior intins): mai mare = pasele sunt oprite/interceptate mai usor
-    const reach = hands ? (p.diveT > 0 ? 1.9 : 1.4) : p.lungeT > 0 ? 1.5 : ball.passTarget === p ? 1.8 : 1.15;   // cine primeste pasa ajunge mai usor la minge
+    const pass = ball.passTarget && ball.passTarget.team !== p.team && Math.hypot(ball.vx, ball.vz) > 12;   // o pasa buna si rapida e mai greu de taiat
+    if (pass && ball.passProtT > 0 && !(p.lungeT > 0) && !hands) continue;
+    const reach = hands ? (p.diveT > 0 ? 1.9 : 1.4) : p.lungeT > 0 ? 1.5 : ball.passTarget === p ? 1.9 : pass ? 0.72 : 1.15;   // cine primeste pasa ajunge mai usor la minge
     const d = Math.hypot(p.x - ball.x, p.z - ball.z);
     if (d < reach && ball.y < (hands ? 2.6 : 1.4) && d < bd) { bd = d; best = p; }
   }
   if (!best) {                                           // minge inalta -> lovitura de cap
-    if (ball.y >= 1.4 && ball.y < 2.5 && ball.vy < 2 && !(ball.trickT > 0)) {   // la braziliana nimeni nu da cu capul
-      let hp = null, hd = 1.0;
+    if (ball.y >= (game.cornerAir > 0 ? 1.2 : 1.4) && ball.y < 2.6 && ball.vy < 2 && !(ball.trickT > 0)) {   // la braziliana nimeni nu da cu capul
+      let hp = null, hd = game.cornerAir > 0 ? 1.5 : 1.0;    // la corner sar mai multi la minge
       for (const p of players) {
         if (p.isGK || p.stunT > 0 || (ball.noPick === p && ball.noPickT > 0)) continue;
         const d = Math.hypot(p.x - ball.x, p.z - ball.z); if (d < hd) { hd = d; hp = p; }
@@ -1201,7 +1233,7 @@ function checkBounds(prevX) {
       ball.x = side * (HALF_L - 0.1); ball.vx *= -0.6; ball.vz += rnd(2); sfx.post(); sfx.ooh(); toast('Bară!'); return;
     }
     const def = 1 - attackingTeam(side), zs = Math.sign(ball.z) || 1;
-    if (ball.lastTouch === def) { restart(1 - def, side * (HALF_L - 0.5), zs * (HALF_W - 0.5), 'Corner'); ball.cornerK = ball.owner; }
+    if (ball.lastTouch === def) { restart(1 - def, side * (HALF_L - 0.5), zs * (HALF_W - 0.5), 'Corner'); ball.cornerK = ball.owner; setupCorner(1 - def, side * (HALF_L - 0.5), zs * (HALF_W - 0.5), ball.owner); }
     else restart(def, side * (HALF_L - 6), 0, 'Lovitură de poartă', true);
   } else if (Math.abs(ball.z) > HALF_W) {
     restart(1 - ball.lastTouch, clamp(ball.x, -HALF_L + 1, HALF_L - 1), Math.sign(ball.z) * (HALF_W - 0.4), 'Aut'); ball.throwIn = ball.owner;
@@ -1215,6 +1247,8 @@ function step(dt) {
     p.kickT -= dt; p.tackleCd -= dt; p.diveT -= dt; p.jumpT -= dt; p.trickT = (p.trickT || 0) - dt;
     if (p.stunT > 0) p.stunT -= dt;
   }
+  if (game.cornerSet && ball.owner !== game.cornerSet) { game.cornerSet = null; game.cornerAir = ball.owner ? 0 : 3; }   // cornerul a fost batut
+  if (game.cornerAir > 0) { game.cornerAir -= dt; if (ball.owner || ball.y < 0.3) game.cornerAir = Math.min(game.cornerAir, 0.3); if (game.cornerAir <= 0) for (const q of players) q.cornerSpot = null; }
   computeChasers();
   const fk = ball.freeKick && ball.owner === ball.freeKick ? ball.freeKick : null;   // la lovitura libera toti asteapta
   if (fk) game.fkT += dt; else ball.freeKick = null;
@@ -3548,6 +3582,54 @@ if (new URLSearchParams(location.search).has('perr')) setTimeout(() => { showHom
   for (let i = 0; i < 90; i++) tick(1 / 60, 0);
   const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = 'stare=' + game.state + ' scor=' + game.score.join('-') + ' minge x=' + ball.x.toFixed(1) + ' camera x=' + camera.position.x.toFixed(1); document.body.append(pre);
 }, 300); }
+if (new URLSearchParams(location.search).has('passrate')) {    // test: cate pase ale omului ajung la colegi (in meci, cu adversari)
+  const res = [];
+  setTimeout(() => {
+    try {
+      const dt = 1 / 60, T = (n) => { for (let i = 0; i < n; i++) tick(dt, 0); };
+      let ok = 0, bad = 0, lost = 0, n = 0; const why = {};
+      startMatch(1); T(200);
+      for (let k = 0; k < 40; k++) {
+        const me = humans[0], mates = squad[myTeam].filter((q) => !q.isGK && players.includes(q));
+        const p = mates[(k * 7) % mates.length]; ball.freeKick = null; ball.throwIn = null; ball.cornerK = null; game.cornerSet = null; ball.owner = null; setOwner(p); me.ctrl = p; ball.protectT = 0.5; game.state = 'play'; game.freeze = 0;
+        T(20);
+        if (ball.owner !== p) { lost++; continue; }
+        // directia: spre un coleg la intamplare (ca omul care tine joystick-ul spre el)
+        const cands = mates.filter((q) => q !== p && Math.hypot(q.x - p.x, q.z - p.z) > 6 && Math.hypot(q.x - p.x, q.z - p.z) < 30);
+        const m = cands[k % Math.max(1, cands.length)]; if (!m) continue;
+        const dx = m.x - p.x, dz = m.z - p.z, l = Math.hypot(dx, dz);
+        LOCAL.stick.x = dx / l; LOCAL.stick.z = dz / l; LOCAL.stick.mag = 1; LOCAL.pressed.add('KeyF'); T(1); LOCAL.stick.mag = 0;
+        n++; let who = null; for (let i = 0; i < 180 && !who; i++) { T(1); if (ball.owner && ball.owner !== p) who = ball.owner; if (game.state !== 'play') break; }
+        if (who && who.team === p.team) ok++; else { bad++; why[who ? 'adversar' : game.state !== 'play' || ball.throwIn || ball.freeKick ? 'afara' : 'nimeni'] = (why[who ? 'adversar' : game.state !== 'play' || ball.throwIn || ball.freeKick ? 'afara' : 'nimeni'] || 0) + 1; }
+      }
+      res.push('pase=' + n + ' reusite=' + ok + ' pierdute=' + bad + ' (' + Math.round(ok / Math.max(1, n) * 100) + '%) ' + JSON.stringify(why));
+    } catch (e) { res.push('ERR ' + e.stack); }
+    const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = res.join(' | '); document.body.append(pre);
+  }, 0);
+}
+if (new URLSearchParams(location.search).has('cornertest') || new URLSearchParams(location.search).has('cornershot')) {   // test: corner - jucatori in careu, lovituri de cap
+  const res = [], shot = new URLSearchParams(location.search).has('cornershot');
+  setTimeout(() => {
+    try {
+      const dt = 1 / 60, T = (n) => { for (let i = 0; i < n; i++) tick(dt, 0); };
+      let heads = 0, inBox = 0, n = shot ? 1 : 6;
+      startMatch(1); T(100);
+      for (let k = 0; k < n; k++) {
+        const atk = k % 2, side = squad[atk][0].sign, def = 1 - atk;   // echipa atk ataca spre +side
+        ball.owner = null; ball.freeKick = null; ball.x = side * (HALF_L + 1); ball.z = 10; ball.y = 0.2; ball.vx = ball.vz = 0; ball.lastTouch = def; game.state = 'play';
+        checkBounds(side * (HALF_L - 1));
+        const box = players.filter((q) => q.team === atk && !q.isGK && Math.abs(q.x - side * HALF_L) < 17 && Math.abs(q.z) < 20).length;
+        inBox += box; if (shot) { T(30); return; }
+        const tk = ball.owner; let first = null; for (let i = 0; i < 200 && ball.owner === tk; i++) T(1);
+        let h = 0; for (let i = 0; i < 240; i++) { T(1); if (!first && ball.lastPlayer && ball.lastPlayer !== tk) first = ball.lastPlayer; if (!first && ball.owner && ball.owner !== tk) first = ball.owner; if (players.some((q) => q.jumpT > 0.3)) h = 1; if (game.state !== 'play') break; }
+        heads += h; res.push('corner ' + (k + 1) + ': in careu=' + box + ' cap=' + (h ? 'da' : 'nu') + ' prima atingere=' + (first ? (first.isGK ? 'portar' : first.team === atk ? 'atac' : 'aparare') : '-'));
+        game.state = 'play'; kickoff(0); T(60);
+      }
+      res.push('total lovituri de cap: ' + heads + ' din ' + n);
+    } catch (e) { res.push('ERR ' + e.stack); }
+    const pre = document.createElement('pre'); pre.id = 'simout'; pre.textContent = res.join(' | '); if (!shot) document.body.append(pre);
+  }, 0);
+}
 if (new URLSearchParams(location.search).has('ranktest')) {    // test: ligi, steluțe, protectoare, FC Champion
   const res = [], saved = JSON.stringify(prog);
   setTimeout(() => {
