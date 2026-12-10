@@ -289,6 +289,7 @@
   .pk-side { padding: 6px 14px; border-radius: 12px; border: 2px solid rgba(255,255,255,.25); cursor: pointer; font-size: 13px; text-align: center; min-width: 120px; }
   .pk-side span { font-weight: 800; font-size: 15px; } .pk-side.sel { border-color: #ffd34d; background: rgba(255,216,74,.15); }
   .pk-mine { margin-left: auto; padding: 8px 12px; font-size: 13px; border-color: #ffd34d; color: #ffd34d; } #pickPanel.onboard .pk-mine { display: none; }
+  .pk-done { margin-left: auto; } .pk-mine + .pk-done { margin-left: 0; }
   .pk-done { padding: 10px 22px; border-color: #7ed321; background: rgba(126,211,33,.2); }
   .pk-countries { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0; touch-action: pan-x; flex: none; }
   .pk-country { flex: none; padding: 8px 14px; border-radius: 12px; background: rgba(255,255,255,.08); border: 2px solid transparent; cursor: pointer; font-weight: 700; white-space: nowrap; }
@@ -403,7 +404,12 @@
   .po-sum { display: flex; gap: 12px; justify-content: center; margin: 10px 0; } .po-sum .card { position: relative; transform: none; width: 92px; font-size: 24px; }
   @keyframes packIn { from { transform: scale(.3) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
   @keyframes packFloat { 50% { transform: translateY(-8px) rotate(1.5deg); } }
-  @keyframes packTear { 30% { transform: scale(1.12) rotate(-3deg); } 100% { transform: scale(1.6); opacity: 0; filter: brightness(3) blur(4px); } }  #trainPanel { position: fixed; inset: 0; background: rgba(6,12,20,.9); z-index: 47; display: flex; align-items: center; justify-content: center; text-align: center; overflow-y: auto; touch-action: pan-y; }
+  @keyframes packTear { 30% { transform: scale(1.12) rotate(-3deg); } 100% { transform: scale(1.6); opacity: 0; filter: brightness(3) blur(4px); } }  #benchPanel { position: fixed; inset: 0; z-index: 48; display: flex; flex-direction: column; gap: 6px; padding: 10px calc(14px + env(safe-area-inset-right)) 10px calc(14px + env(safe-area-inset-left)); box-sizing: border-box; overflow-y: auto; touch-action: pan-y; background: radial-gradient(ellipse at top, #1d3a5c, #060b14 70%); }
+  .bn-row { display: flex; flex-wrap: wrap; gap: 8px; } .bn-it { cursor: pointer; padding: 3px; border-radius: 10px; border: 2px solid transparent; } .bn-it.sel { border-color: #ffd34d; background: rgba(255,211,77,.18); }
+  .bn-it .card { position: relative !important; transform: none !important; width: 70px !important; font-size: 18px !important; left: auto !important; top: auto !important; }
+  .bn-h { font-size: 15px; color: #8fe9ff; margin-top: 4px; } .bn-ovr { font-size: 18px; font-weight: 800; } .bn-ovr b { font-size: 26px; color: #ffd34d; }
+  .hm-ovr { cursor: pointer; } .hm-ovr b { color: #ffd34d; font-size: 1.15em; }
+  .hm-bench { position: absolute; right: 8px; bottom: 44px; z-index: 2; cursor: pointer; font-weight: 900; font-size: 12px; padding: 5px 10px; border-radius: 10px; background: rgba(8,20,12,.75); border: 2px solid #8fe9ff; color: #8fe9ff; }  #trainPanel { position: fixed; inset: 0; background: rgba(6,12,20,.9); z-index: 47; display: flex; align-items: center; justify-content: center; text-align: center; overflow-y: auto; touch-action: pan-y; }
   #trainPanel .box { padding: 14px 24px; max-width: 680px; } #trainPanel h1 { margin: 0 0 8px; font-size: 32px; }
   #trResult { font-size: 20px; font-weight: 700; color: #ffd84a; min-height: 24px; margin: 4px 0 14px; } #trBest { opacity: .8; margin: 0 0 16px; }
   .tr-opts { flex-wrap: wrap; } .tr-play { border-color: #4cd964 !important; background: rgba(76,217,100,.18); }
@@ -448,7 +454,7 @@
   <div class="box">
     <h1>⚙️ Setări</h1>
     <div class="opts"><div class="opt" id="setBack">◀ Înapoi la echipă</div></div>
-    <p class="sub">Albaștrii vs. Roșiii · 90 de minute · prelungiri · penalty-uri · <b style="color:#ffd84a">versiunea 76</b></p>
+    <p class="sub">Albaștrii vs. Roșiii · 90 de minute · prelungiri · penalty-uri · <b style="color:#ffd84a">versiunea 77</b></p>
     <div class="opts menu-opts">
       <div class="opt" data-mode="1"><kbd class="keysOnly">1</kbd> <span class="keysOnly">Un jucător (contra calculatorului)</span><span class="touchOnly">▶ Joacă</span></div>
       <div class="opt keysOnly" data-mode="2"><kbd>2</kbd> Doi jucători</div>
@@ -540,6 +546,11 @@
   <div class="pk-top"><b class="pk-title">🔁 Piața de transferuri</b><span class="coins"></span><div class="hm-btn pk-done" id="mkBack">◀ Înapoi</div></div>
   <div class="mk-bar"><input id="mkName" placeholder="🔎 Numele jucătorului (ex: Messi, Hagi)" autocomplete="off"><select id="mkOvr"><option value="0">Orice OVR</option><option value="80">80+</option><option value="85">85+</option><option value="88">88+</option><option value="90">90+</option><option value="93">93+</option></select><select id="mkSeason"></select><select id="mkCountry"></select><div class="hm-btn" id="mkGo">🔎 Caută</div><b id="mkTitle"></b></div>
   <div class="cl-grid" id="mkGrid"></div>
+</div><div id="benchPanel" class="hidden">
+  <div class="pk-top"><b class="pk-title">🪑 Echipa și rezervele</b><span class="bn-ovr" id="bnOvr"></span><div class="hm-btn pk-done" id="bnBack">◀ Înapoi</div></div>
+  <p class="pk-prog">Atinge o rezervă, apoi titularul pe care îl scoți (sau invers).</p>
+  <b class="bn-h">⭐ Titulari</b><div class="bn-row" id="bnXI"></div>
+  <b class="bn-h">🪑 Rezerve</b><div class="bn-row" id="bnBench"></div>
 </div><div id="goalCard" class="hidden"></div>
 <div id="nameModal" class="hidden"><div class="gm-box"><div class="gm-ic">👤</div><h2>Alege-ți o poreclă</h2><p class="nm-hint">Așa te găsesc prietenii la jocul online. Nu folosi numele tău adevărat complet.</p><input id="nameInput" maxlength="16" placeholder="ex: Leul10" autocomplete="off"><div class="up-btn" id="nameOk">✔ Gata</div></div></div>
 <div id="scanBox" class="hidden"><video id="scanVideo" playsinline muted></video><div class="sc-frame"></div><div class="hm-btn" id="scanClose">✖ Închide</div></div>
